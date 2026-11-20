@@ -1,4 +1,4 @@
-# WiFense - WiFi Security Scanner
+# WifiShield - WiFi Security Scanner
 
 <div align="center">
   
@@ -9,7 +9,7 @@
 
 ## 📱 About
 
-WiFense is a sophisticated Android WiFi security scanner designed to detect Man-in-the-Middle (MITM) attacks and Evil Twin networks. The application employs multiple detection methods to provide comprehensive network security analysis.
+WifiShield is a sophisticated Android WiFi security scanner designed to detect Man-in-the-Middle (MITM) attacks and Evil Twin networks. The application employs multiple detection methods to provide comprehensive network security analysis.
 
 ## ✨ Key Features
 
@@ -88,7 +88,7 @@ flutter run
 
 ## 🧪 Testing & Validation
 
-WiFense has been tested and validated through:
+WifiShield has been tested and validated through:
 
 - Manual testing with various WiFi network configurations
 - Detection algorithm validation against simulated MITM scenarios
@@ -141,4 +141,4 @@ This project is part of a Final Year Project for academic purposes.
   <img src="screenshots/4.png" width="250" alt="Security Threat Alerts"/>
 </p>
 
-**⚠️ Disclaimer**: WiFense is an educational tool developed for FYP purposes. Use for unauthorized network testing is prohibited.
+**⚠️ Disclaimer**: WifiShield is an educational tool developed for FYP purposes. Use for unauthorized network testing is prohibited.

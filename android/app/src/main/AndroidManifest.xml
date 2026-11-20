@@ -14,7 +14,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
     <application
-        android:label="WiFense"
+        android:label="WifiShield"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity
@@ -51,19 +51,19 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
-        <!-- ✅ ADD THESE for Play Store VPN links -->
+        <!-- ADD THESE for Play Store VPN links -->
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
         </intent>
-        <!-- ✅ VPN Apps -->
+        <!-- VPN Apps -->
         <package android:name="com.windscribe.vpn" />
         <package android:name="com.opera.browser" />
         <package android:name="com.tunnelbear.android" />
         <package android:name="com.anchorfree.hotspotshield.vpn" />
-        <!-- ✅ Play Store -->
+        <!-- Play Store -->
         <package android:name="com.android.vending" />
-        <!-- ✅ Android Settings -->
+        <!-- Android Settings -->
         <package android:name="com.android.settings" />
     </queries>
 

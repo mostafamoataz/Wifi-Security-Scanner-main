@@ -155,7 +155,7 @@ Future<void> main() async {
             ],
           ),
           content: const Text(
-            "Allow WiFense to send notifications?\n\n"
+            "Allow WifiShield to send notifications?\n\n"
             "You'll receive real-time alerts when:\n"
             "• MITM attacks are detected\n"
             "• Dangerous networks are found\n"
@@ -212,7 +212,7 @@ class MyApp extends StatelessWidget {
       builder: (context, themeManager, _) {
         return MaterialApp(
           navigatorKey: navigatorKey,
-          title: 'Wifense',
+          title: 'WifiShield',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
@@ -459,7 +459,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Wifense',
+                            'WifiShield',
                             style: TextStyle(
                               color: Theme.of(context).textTheme.titleLarge?.color,
                               fontSize: 28,
