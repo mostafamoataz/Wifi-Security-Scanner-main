@@ -113,9 +113,6 @@ WifiShield has been tested and validated through:
 
 ## 👨‍💻 Author
 
-**Affiqadha**
-- GitHub: [@affiqadha](https://github.com/affiqadha)
-- Email: affiqadha@gmail.com
 - Institution: UniKL MIIT
 
 ## 📄 License
