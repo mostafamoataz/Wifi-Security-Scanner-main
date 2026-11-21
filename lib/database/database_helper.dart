@@ -34,11 +34,13 @@ class DatabaseHelper {
       await _createNetworkFingerprintTables(db);
       print("✅ Database upgraded from version $oldVersion to $newVersion");
     }
-    
+
     if (oldVersion < 3) {
       // Adding vendor_prefix column in version 3
       try {
-        await db.execute('ALTER TABLE network_fingerprints ADD COLUMN vendor_prefix TEXT');
+        await db.execute(
+          'ALTER TABLE network_fingerprints ADD COLUMN vendor_prefix TEXT',
+        );
         print("✅ Added vendor_prefix column to network_fingerprints");
       } catch (e) {
         print("⚠️ Column migration note: $e");
@@ -163,7 +165,7 @@ class DatabaseHelper {
         FOREIGN KEY (network_id) REFERENCES network_fingerprints (network_id)
       )
     ''');
-    
+
     print("✅ Network fingerprint tables created");
   }
 
@@ -188,7 +190,9 @@ class DatabaseHelper {
     );
   }
 
-  Future<List<Map<String, dynamic>>> getNetworkDetailsForScan(int scanId) async {
+  Future<List<Map<String, dynamic>>> getNetworkDetailsForScan(
+    int scanId,
+  ) async {
     final db = await database;
     return await db.query(
       'network_details',
@@ -211,11 +215,7 @@ class DatabaseHelper {
 
   Future<List<Map<String, dynamic>>> getAllDeviceScans() async {
     final db = await database;
-    return await db.query(
-      'device_scans',
-      orderBy: 'timestamp DESC',
-      limit: 50,
-    );
+    return await db.query('device_scans', orderBy: 'timestamp DESC', limit: 50);
   }
 
   Future<List<Map<String, dynamic>>> getDeviceDetailsForScan(int scanId) async {
@@ -236,40 +236,24 @@ class DatabaseHelper {
 
   Future<List<Map<String, dynamic>>> getAllMitmScans() async {
     final db = await database;
-    return await db.query(
-      'mitm_scans',
-      orderBy: 'timestamp DESC',
-      limit: 50,
-    );
+    return await db.query('mitm_scans', orderBy: 'timestamp DESC', limit: 50);
   }
 
   // ============ Delete Methods ============
 
   Future<int> deleteWifiScan(int id) async {
     final db = await database;
-    return await db.delete(
-      'wifi_scans',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    return await db.delete('wifi_scans', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<int> deleteDeviceScan(int id) async {
     final db = await database;
-    return await db.delete(
-      'device_scans',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    return await db.delete('device_scans', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<int> deleteMitmScan(int id) async {
     final db = await database;
-    return await db.delete(
-      'mitm_scans',
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    return await db.delete('mitm_scans', where: 'id = ?', whereArgs: [id]);
   }
 
   // ============ Clear All Methods ============
@@ -284,6 +268,8 @@ class DatabaseHelper {
     // ✅ NEW: Clear fingerprinting data too
     await db.delete('network_fingerprints');
     await db.delete('fingerprint_changes');
+    await db.delete('network_changes');
+    await db.delete('mesh_network_groups');
     print("✅ All scan history cleared");
   }
 
@@ -292,38 +278,60 @@ class DatabaseHelper {
   Future<Map<String, dynamic>> getStatistics() async {
     final db = await database;
 
-    final wifiScansCount = Sqflite.firstIntValue(
-      await db.rawQuery('SELECT COUNT(*) FROM wifi_scans'),
-    ) ?? 0;
+    final wifiScansCount =
+        Sqflite.firstIntValue(
+          await db.rawQuery('SELECT COUNT(*) FROM wifi_scans'),
+        ) ??
+        0;
 
-    final deviceScansCount = Sqflite.firstIntValue(
-      await db.rawQuery('SELECT COUNT(*) FROM device_scans'),
-    ) ?? 0;
+    final deviceScansCount =
+        Sqflite.firstIntValue(
+          await db.rawQuery('SELECT COUNT(*) FROM device_scans'),
+        ) ??
+        0;
 
-    final mitmScansCount = Sqflite.firstIntValue(
-      await db.rawQuery('SELECT COUNT(*) FROM mitm_scans'),
-    ) ?? 0;
+    final mitmScansCount =
+        Sqflite.firstIntValue(
+          await db.rawQuery('SELECT COUNT(*) FROM mitm_scans'),
+        ) ??
+        0;
 
-    final totalThreats = Sqflite.firstIntValue(
-      await db.rawQuery('SELECT SUM(threats_found) FROM wifi_scans'),
-    ) ?? 0;
+    final totalThreats =
+        Sqflite.firstIntValue(
+          await db.rawQuery('SELECT SUM(threats_found) FROM wifi_scans'),
+        ) ??
+        0;
 
-    final mitmDetected = Sqflite.firstIntValue(
-      await db.rawQuery('SELECT COUNT(*) FROM mitm_scans WHERE mitm_detected = 1'),
-    ) ?? 0;
+    final mitmDetected =
+        Sqflite.firstIntValue(
+          await db.rawQuery(
+            'SELECT COUNT(*) FROM mitm_scans WHERE mitm_detected = 1',
+          ),
+        ) ??
+        0;
 
     // ✅ NEW: Add fingerprinting statistics
-    final trustedNetworksCount = Sqflite.firstIntValue(
-      await db.rawQuery('SELECT COUNT(*) FROM network_fingerprints WHERE is_trusted = 1'),
-    ) ?? 0;
+    final trustedNetworksCount =
+        Sqflite.firstIntValue(
+          await db.rawQuery(
+            'SELECT COUNT(*) FROM network_fingerprints WHERE is_trusted = 1',
+          ),
+        ) ??
+        0;
 
-    final totalNetworksTracked = Sqflite.firstIntValue(
-      await db.rawQuery('SELECT COUNT(*) FROM network_fingerprints'),
-    ) ?? 0;
+    final totalNetworksTracked =
+        Sqflite.firstIntValue(
+          await db.rawQuery('SELECT COUNT(*) FROM network_fingerprints'),
+        ) ??
+        0;
 
-    final suspiciousChanges = Sqflite.firstIntValue(
-      await db.rawQuery('SELECT COUNT(*) FROM fingerprint_changes WHERE severity IN ("critical", "high")'),
-    ) ?? 0;
+    final suspiciousChanges =
+        Sqflite.firstIntValue(
+          await db.rawQuery(
+            'SELECT COUNT(*) FROM fingerprint_changes WHERE severity IN ("critical", "high")',
+          ),
+        ) ??
+        0;
 
     return {
       'total_wifi_scans': wifiScansCount,

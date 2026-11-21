@@ -34,6 +34,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var wifiManager: WifiManager
     private lateinit var connectivityManager: ConnectivityManager
     private var pendingResult: MethodChannel.Result? = null
+    private var wifiScanReceiverRegistered = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -54,9 +55,17 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "getWifiNetworks" -> {
                         if (!hasWifiPermissions()) {
+                            val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.NEARBY_WIFI_DEVICES
+                                )
+                            } else {
+                                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+                            }
                             ActivityCompat.requestPermissions(
                                 this,
-                                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+                                permissions,
                                 PERMISSIONS_REQUEST_CODE
                             )
                             pendingResult = result
@@ -93,15 +102,29 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun hasWifiPermissions(): Boolean {
-        return ContextCompat.checkSelfPermission(
+        val locationGranted = ContextCompat.checkSelfPermission(
             this,
             Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
+        val nearbyWifiGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.NEARBY_WIFI_DEVICES
+            ) == PackageManager.PERMISSION_GRANTED
+        return locationGranted && nearbyWifiGranted
     }
 
     private val wifiScanReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            unregisterReceiver(this)
+            if (wifiScanReceiverRegistered) {
+                try {
+                    unregisterReceiver(this)
+                } catch (e: IllegalArgumentException) {
+                    Log.w("MainActivity", "Wi-Fi scan receiver was already unregistered")
+                } finally {
+                    wifiScanReceiverRegistered = false
+                }
+            }
             val results = wifiManager.scanResults
             val networkList = results.mapNotNull { scanResult ->
                 if (scanResult.SSID.isEmpty()) return@mapNotNull null
@@ -126,6 +149,11 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun startWifiScan(result: MethodChannel.Result) {
+        if (pendingResult != null) {
+            result.error("SCAN_IN_PROGRESS", "A Wi-Fi scan is already in progress", null)
+            return
+        }
+
         val locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val isLocationEnabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
                 || locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
@@ -135,14 +163,40 @@ class MainActivity : FlutterActivity() {
             return
         }
 
-        val success = wifiManager.startScan()
-        if (!success) {
-            result.error("SCAN_FAILED", "Wi-Fi scan failed to start", null)
+        pendingResult = result
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ContextCompat.registerReceiver(
+                    this,
+                    wifiScanReceiver,
+                    IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION),
+                    ContextCompat.RECEIVER_EXPORTED
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(wifiScanReceiver, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION))
+            }
+            wifiScanReceiverRegistered = true
+        } catch (e: Exception) {
+            pendingResult = null
+            result.error("SCAN_FAILED", "Could not register Wi-Fi scan receiver", e.message)
             return
         }
 
-        pendingResult = result
-        registerReceiver(wifiScanReceiver, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION))
+        val success = wifiManager.startScan()
+        if (!success) {
+            if (wifiScanReceiverRegistered) {
+                try {
+                    unregisterReceiver(wifiScanReceiver)
+                } catch (e: IllegalArgumentException) {
+                    Log.w("MainActivity", "Wi-Fi scan receiver cleanup failed")
+                }
+                wifiScanReceiverRegistered = false
+            }
+            pendingResult = null
+            result.error("SCAN_FAILED", "Wi-Fi scan failed to start", null)
+            return
+        }
     }
 
     private fun connectToNetwork(ssid: String, password: String?, result: MethodChannel.Result) {
@@ -319,7 +373,9 @@ class MainActivity : FlutterActivity() {
                 "frequency" to frequency,
                 "ipAddress" to ipAddress,
                 "gatewayIp" to gatewayIp,
-                "gatewayMac" to bssid, // Use BSSID as gateway MAC (best we can do on Android)
+                // The access-point BSSID is not the layer-3 gateway MAC. Do not
+                // use it as a gateway identity in fingerprint comparisons.
+                "gatewayMac" to "unavailable",
                 "subnet" to subnet,
                 "netmask" to netmask,
                 "dnsServers" to dnsServers
@@ -365,11 +421,14 @@ class MainActivity : FlutterActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
 
         if (requestCode == PERMISSIONS_REQUEST_CODE) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                pendingResult?.let { startWifiScan(it) }
+            val allGranted = grantResults.isNotEmpty() &&
+                grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+            val pending = pendingResult
+            pendingResult = null
+            if (allGranted) {
+                pending?.let { startWifiScan(it) }
             } else {
-                pendingResult?.error("PERMISSION_DENIED", "Location permission denied", null)
-                pendingResult = null
+                pending?.error("PERMISSION_DENIED", "Wi-Fi permissions denied", null)
             }
         }
     }
@@ -377,6 +436,20 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createNotificationChannel()
+    }
+
+    override fun onDestroy() {
+        if (wifiScanReceiverRegistered) {
+            try {
+                unregisterReceiver(wifiScanReceiver)
+            } catch (e: IllegalArgumentException) {
+                Log.w("MainActivity", "Wi-Fi scan receiver cleanup failed")
+            }
+            wifiScanReceiverRegistered = false
+        }
+        pendingResult?.error("ACTIVITY_DESTROYED", "Wi-Fi scan was cancelled", null)
+        pendingResult = null
+        super.onDestroy()
     }
 
     private fun createNotificationChannel() {

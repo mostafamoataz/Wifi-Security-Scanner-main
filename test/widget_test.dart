@@ -23,8 +23,9 @@ void main() {
       ),
     );
 
-    // ✅ Wait for app to settle
-    await tester.pumpAndSettle();
+    // The app owns periodic monitoring timers, so pump one frame instead of
+    // waiting forever for a never-idle widget tree.
+    await tester.pump(const Duration(milliseconds: 100));
 
     // ✅ Verify that the app launched (you can customize these checks)
     // Example: Check if login screen or home screen appeared
@@ -36,14 +37,12 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) => ThemeManager(),
-        child: const MyApp(
-          initialRoute: '/login',
-        ),
+        child: const MyApp(initialRoute: '/login'),
       ),
     );
 
-    await tester.pumpAndSettle();
-    
+    await tester.pump(const Duration(milliseconds: 100));
+
     // Verify MaterialApp exists
     expect(find.byType(MaterialApp), findsOneWidget);
   });
@@ -53,14 +52,12 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) => ThemeManager(),
-        child: const MyApp(
-          initialRoute: '/home',
-        ),
+        child: const MyApp(initialRoute: '/home'),
       ),
     );
 
-    await tester.pumpAndSettle();
-    
+    await tester.pump(const Duration(milliseconds: 100));
+
     // Verify MaterialApp exists
     expect(find.byType(MaterialApp), findsOneWidget);
   });

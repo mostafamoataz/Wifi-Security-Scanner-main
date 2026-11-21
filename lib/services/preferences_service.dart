@@ -13,9 +13,11 @@ class PreferencesService {
   }
 
   // Scanning preferences
-  bool get backgroundMonitoring => _prefs?.getBool('background_monitoring') ?? true;
+  bool get backgroundMonitoring =>
+      _prefs?.getBool('background_monitoring') ?? true;
   bool get autoScan => _prefs?.getBool('auto_scan') ?? false;
-  int get scanFrequency => _prefs?.getInt('scan_frequency') ?? 15;
+  int get scanFrequency =>
+      (_prefs?.getInt('scan_frequency') ?? 15).clamp(1, 1440).toInt();
   bool get autoScanOnConnect {
     return _prefs?.getBool('auto_scan_on_connect') ?? false;
   }
@@ -23,6 +25,7 @@ class PreferencesService {
   Future<void> setAutoScanOnConnect(bool value) async {
     await _prefs?.setBool('auto_scan_on_connect', value);
   }
+
   Future<void> setBackgroundMonitoring(bool value) async {
     await _prefs?.setBool('background_monitoring', value);
   }
@@ -32,7 +35,7 @@ class PreferencesService {
   }
 
   Future<void> setScanFrequency(int minutes) async {
-    await _prefs?.setInt('scan_frequency', minutes);
+    await _prefs?.setInt('scan_frequency', minutes.clamp(1, 1440).toInt());
   }
 
   // Notification preferences
@@ -53,7 +56,8 @@ class PreferencesService {
   }
 
   // Security preferences
-  String get threatSensitivity => _prefs?.getString('threat_sensitivity') ?? 'medium';
+  String get threatSensitivity =>
+      _prefs?.getString('threat_sensitivity') ?? 'medium';
   bool get vpnRecommendations => _prefs?.getBool('vpn_recommendations') ?? true;
 
   Future<void> setThreatSensitivity(String level) async {
@@ -84,14 +88,16 @@ class PreferencesService {
   }
 
   // Educational preferences
-  bool get showEducationalTips => _prefs?.getBool('show_educational_tips') ?? true;
+  bool get showEducationalTips =>
+      _prefs?.getBool('show_educational_tips') ?? true;
 
   Future<void> setShowEducationalTips(bool value) async {
     await _prefs?.setBool('show_educational_tips', value);
   }
 
   // Onboarding
-  bool get hasCompletedOnboarding => _prefs?.getBool('onboarding_completed') ?? false;
+  bool get hasCompletedOnboarding =>
+      _prefs?.getBool('onboarding_completed') ?? false;
 
   Future<void> setOnboardingCompleted(bool value) async {
     await _prefs?.setBool('onboarding_completed', value);
@@ -108,24 +114,12 @@ class PreferencesService {
   Map<String, double> getThreatThresholds() {
     switch (threatSensitivity) {
       case 'low':
-        return {
-          'arp_spoofing': 0.8,
-          'dns_hijacking': 0.8,
-          'ssl_strip': 0.8,
-        };
+        return {'arp_spoofing': 0.8, 'dns_hijacking': 0.8, 'ssl_strip': 0.8};
       case 'high':
-        return {
-          'arp_spoofing': 0.3,
-          'dns_hijacking': 0.3,
-          'ssl_strip': 0.3,
-        };
+        return {'arp_spoofing': 0.3, 'dns_hijacking': 0.3, 'ssl_strip': 0.3};
       case 'medium':
       default:
-        return {
-          'arp_spoofing': 0.5,
-          'dns_hijacking': 0.5,
-          'ssl_strip': 0.5,
-        };
+        return {'arp_spoofing': 0.5, 'dns_hijacking': 0.5, 'ssl_strip': 0.5};
     }
   }
 

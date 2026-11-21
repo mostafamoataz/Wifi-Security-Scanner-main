@@ -27,7 +27,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'services/firebase_auth_service.dart';
 import 'screens/firebase_login_screen.dart';
 import 'services/wifi_connection_monitor.dart';
-import 'services/wifi_platform_service.dart' as wifi_platform; // âœ… ADD: For getting current network (with prefix to avoid conflict)
+import 'services/wifi_platform_service.dart'
+    as wifi_platform; // âœ… ADD: For getting current network (with prefix to avoid conflict)
 import 'services/real_mitm_detection_service.dart';
 import 'widgets/evil_twin_dialog.dart';
 import 'package:flutter/services.dart'; // âœ… ADD: For VPN detection
@@ -57,19 +58,21 @@ Future<void> main() async {
   print("âœ… Preferences Service initialized");
 
   // ðŸ”¥ BALANCED MODE: Set scan frequency to 2 minutes (faster than default 15 min)
-  await prefs.setScanFrequency(2);
-  print("âš¡ Scan frequency set to 2 minutes (BALANCED MODE)");
 
   // âœ… Check authentication
   final authService = FirebaseAuthService();
   final bool isLoggedIn = authService.isLoggedIn;
   final bool showOnboarding = !prefs.hasCompletedOnboarding;
-  
-  print("â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•");
+
+  print(
+    "â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•",
+  );
   print("ðŸ” DEBUG: Firebase User = ${authService.currentUser}");
   print("ðŸ” DEBUG: isLoggedIn = $isLoggedIn");
   print("ðŸ” DEBUG: showOnboarding = $showOnboarding");
-  print("â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•");
+  print(
+    "â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•",
+  );
 
   String initialRoute;
   if (!isLoggedIn) {
@@ -110,44 +113,58 @@ Future<void> main() async {
   }
 
   // âœ… NEW: Initialize WiFi Connection Monitor (24/7 Evil Twin Detection)
-  try {
-    _globalWifiMonitor = WifiConnectionMonitor();
-    await _globalWifiMonitor!.initialize();
-    _globalWifiMonitor!.startMonitoring();
-    print("â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”");
-    print("ðŸŽ¯ Global WiFi Connection Monitor Started");
-    print("â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”");
-    print("   - Real-time Evil Twin detection âœ…");
-    print("   - Unsafe encryption monitoring âœ…");
-    print("   - VPN status monitoring âœ…");
-    print("   - Monitoring interval: 15 seconds");
-    print("   - Runs 24/7 in background âœ…");
-    print("â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”");
-  } catch (e) {
-    print("âš ï¸ WiFi Connection Monitor initialization failed: $e");
-  }
+  if (prefs.backgroundMonitoring) {
+    try {
+      _globalWifiMonitor = WifiConnectionMonitor();
+      await _globalWifiMonitor!.initialize();
+      _globalWifiMonitor!.startMonitoring();
+      print(
+        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+      );
+      print("ðŸŽ¯ Global WiFi Connection Monitor Started");
+      print(
+        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+      );
+      print("   - Real-time Evil Twin detection âœ…");
+      print("   - Unsafe encryption monitoring âœ…");
+      print("   - VPN status monitoring âœ…");
+      print("   - Monitoring interval: 15 seconds");
+      print(
+        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+      );
+    } catch (e) {
+      print("âš ï¸ WiFi Connection Monitor initialization failed: $e");
+    }
 
-  // âœ… NEW: Initialize MITM Detection Service (24/7)
-  try {
-    _globalMitmService = RealMitmDetectionService();
-    _globalMitmService!.startContinuousMonitoring(
-      interval: Duration(seconds: 30),
-    );
-    print("â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”");
-    print("ðŸ›¡ï¸ Global MITM Detection Service Started");
-    print("â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”");
-    print("   - ARP spoofing detection âœ…");
-    print("   - DNS hijacking detection âœ…");
-    print("   - SSL stripping detection âœ…");
-    print("   - Gateway latency monitoring âœ…");
-    print("   - Monitoring interval: 30 seconds");
-    print("   - Runs 24/7 in background âœ…");
-    print("â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”");
-  } catch (e) {
-    print("âš ï¸ MITM Detection Service initialization failed: $e");
+    // âœ… NEW: Initialize MITM Detection Service (24/7)
   }
+  if (prefs.backgroundMonitoring) {
+    try {
+      _globalMitmService = RealMitmDetectionService();
+      _globalMitmService!.startContinuousMonitoring(
+        interval: const Duration(seconds: 30),
+      );
+      print(
+        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+      );
+      print("ðŸ›¡ï¸ Global MITM Detection Service Started");
+      print(
+        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+      );
+      print("   - ARP spoofing detection âœ…");
+      print("   - DNS hijacking detection âœ…");
+      print("   - SSL stripping detection âœ…");
+      print("   - Gateway latency monitoring âœ…");
+      print("   - Monitoring interval: 30 seconds");
+      print(
+        "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+      );
+    } catch (e) {
+      print("âš ï¸ MITM Detection Service initialization failed: $e");
+    }
 
-  // âœ… NEW: Initialize notifications with tap handler for Evil Twin
+    // âœ… NEW: Initialize notifications with tap handler for Evil Twin
+  }
   await _initializeNotifications();
 
   // âœ… Request location permission
@@ -156,19 +173,20 @@ Future<void> main() async {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       showDialog(
         context: navigatorKey.currentContext!,
-        builder: (_) => AlertDialog(
-          title: const Text("Permission Required"),
-          content: const Text(
-            "Location permission is required to scan Wi-Fi networks. "
-            "This is an Android system requirement.",
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(navigatorKey.currentContext!),
-              child: const Text("OK"),
-            )
-          ],
-        ),
+        builder:
+            (_) => AlertDialog(
+              title: const Text("Permission Required"),
+              content: const Text(
+                "Location permission is required to scan Wi-Fi networks. "
+                "This is an Android system requirement.",
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(navigatorKey.currentContext!),
+                  child: const Text("OK"),
+                ),
+              ],
+            ),
       );
     });
   }
@@ -183,44 +201,45 @@ Future<void> main() async {
       await showDialog(
         context: navigatorKey.currentContext!,
         barrierDismissible: false,
-        builder: (_) => AlertDialog(
-          title: const Row(
-            children: [
-              Icon(Icons.notifications, size: 24),
-              SizedBox(width: 8),
-              Text("Enable Notifications"),
-            ],
-          ),
-          content: const Text(
-            "Allow WifiShield to send notifications?\n\n"
-            "You'll receive real-time alerts when:\n"
-            "â€¢ MITM attacks are detected\n"
-            "â€¢ Evil Twin attacks are detected\n"
-            "â€¢ Dangerous networks are found\n"
-            "â€¢ Your network security is compromised",
-          ),
-          actions: [
-            TextButton(
-              onPressed: () async {
-                Navigator.pop(navigatorKey.currentContext!);
-                print("âš ï¸ Notification permission denied by user");
-              },
-              child: const Text("DENY"),
+        builder:
+            (_) => AlertDialog(
+              title: const Row(
+                children: [
+                  Icon(Icons.notifications, size: 24),
+                  SizedBox(width: 8),
+                  Text("Enable Notifications"),
+                ],
+              ),
+              content: const Text(
+                "Allow WifiShield to send notifications?\n\n"
+                "You'll receive real-time alerts when:\n"
+                "â€¢ MITM attacks are detected\n"
+                "â€¢ Evil Twin attacks are detected\n"
+                "â€¢ Dangerous networks are found\n"
+                "â€¢ Your network security is compromised",
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () async {
+                    Navigator.pop(navigatorKey.currentContext!);
+                    print("âš ï¸ Notification permission denied by user");
+                  },
+                  child: const Text("DENY"),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    Navigator.pop(navigatorKey.currentContext!);
+                    final result = await Permission.notification.request();
+                    if (result.isGranted) {
+                      print("âœ… Notification permission granted");
+                    } else {
+                      print("âš ï¸ Notification permission denied");
+                    }
+                  },
+                  child: const Text("ALLOW"),
+                ),
+              ],
             ),
-            TextButton(
-              onPressed: () async {
-                Navigator.pop(navigatorKey.currentContext!);
-                final result = await Permission.notification.request();
-                if (result.isGranted) {
-                  print("âœ… Notification permission granted");
-                } else {
-                  print("âš ï¸ Notification permission denied");
-                }
-              },
-              child: const Text("ALLOW"),
-            ),
-          ],
-        ),
       );
     }
   });
@@ -231,16 +250,22 @@ Future<void> main() async {
   }
 
   // âœ… NEW: Final status summary
-  print("â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”");
+  print(
+    "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+  );
   print("âœ¨ WIFISHIELD COMPLETE 24/7 MONITORING ACTIVE");
-  print("â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”");
+  print(
+    "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+  );
   print("   ðŸ“¡ Background Monitoring: RUNNING (2min)");
   print("   ðŸ›¡ï¸ MITM Detection: RUNNING (30s)");
   print("   ðŸŽ¯ Evil Twin Detection: RUNNING (15s)");
   print("   ðŸ”’ Encryption Monitor: RUNNING (15s)");
   print("   ðŸ” VPN Monitor: RUNNING (15s)");
   print("   âš¡ MODE: BALANCED (Optimal Speed)");
-  print("â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”");
+  print(
+    "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
+  );
 
   runApp(
     ChangeNotifierProvider(
@@ -253,11 +278,9 @@ Future<void> main() async {
 // âœ… NEW: Initialize notifications with Evil Twin tap handler
 Future<void> _initializeNotifications() async {
   const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
-  
-  final initSettings = InitializationSettings(
-    android: androidSettings,
-  );
-  
+
+  final initSettings = InitializationSettings(android: androidSettings);
+
   // âœ… Handle notification taps
   await flutterLocalNotificationsPlugin.initialize(
     initSettings,
@@ -266,30 +289,31 @@ Future<void> _initializeNotifications() async {
       print('ðŸ”” Payload: ${response.payload}'); // DEBUG
       print('ðŸ”” Action ID: ${response.actionId}'); // DEBUG
       print('ðŸ”” Input: ${response.input}'); // DEBUG
-      
+
       final payload = response.payload;
-      
+
       if (payload != null) {
         print('ðŸ”” Processing payload: $payload'); // DEBUG
-        
+
         if (payload.startsWith('evil_twin:')) {
           print('ðŸš¨ Evil Twin notification detected!'); // DEBUG
-          
+
           // Parse payload: "evil_twin:TestNetwork:change1|||change2|||change3"
           final parts = payload.split(':');
           print('ðŸ”” Parts: $parts'); // DEBUG
-          
+
           if (parts.length >= 3) {
             final ssid = parts[1];
-            final changesStr = parts.length > 3 ? parts.sublist(2).join(':') : parts[2];
+            final changesStr =
+                parts.length > 3 ? parts.sublist(2).join(':') : parts[2];
             final changes = changesStr.split('|||');
-            
+
             print('ðŸ”” SSID: $ssid'); // DEBUG
             print('ðŸ”” Changes: $changes'); // DEBUG
-            
+
             // Small delay to ensure app is ready
             await Future.delayed(Duration(milliseconds: 500));
-            
+
             // Show dialog
             _showEvilTwinDialog(ssid, changes);
           } else {
@@ -303,52 +327,46 @@ Future<void> _initializeNotifications() async {
       }
     },
   );
-  
+
   print("âœ… Notifications initialized with Evil Twin tap handler");
 }
 
-  // âœ… NEW: Method to show Evil Twin dialog
-  void _showEvilTwinDialog(String ssid, List<String> changes) {
-    print('ðŸ”” _showEvilTwinDialog called'); // DEBUG
-    print('ðŸ”” SSID: $ssid'); // DEBUG
-    print('ðŸ”” Changes: $changes'); // DEBUG
-    
-    // Get the current context
-    final context = navigatorKey.currentContext;
-    
-    if (context != null) {
-      print('âœ… Context available, showing dialog'); // DEBUG
-      
-      showDialog(
-        context: context,
-        barrierDismissible: false, // Must tap button to close
-        builder: (context) => EvilTwinDialog(
-          ssid: ssid,
-          changes: changes,
-        ),
-      );
-    } else {
-      print('âš ï¸ No context available to show dialog'); // DEBUG
-      
-      // Retry after delay
-      Future.delayed(Duration(milliseconds: 1000), () {
-        final retryContext = navigatorKey.currentContext;
-        if (retryContext != null) {
-          print('âœ… Retry successful, showing dialog'); // DEBUG
-          showDialog(
-            context: retryContext,
-            barrierDismissible: false,
-            builder: (context) => EvilTwinDialog(
-              ssid: ssid,
-              changes: changes,
-            ),
-          );
-        } else {
-          print('âŒ Retry failed - still no context'); // DEBUG
-        }
-      });
-    }
+// âœ… NEW: Method to show Evil Twin dialog
+void _showEvilTwinDialog(String ssid, List<String> changes) {
+  print('ðŸ”” _showEvilTwinDialog called'); // DEBUG
+  print('ðŸ”” SSID: $ssid'); // DEBUG
+  print('ðŸ”” Changes: $changes'); // DEBUG
+
+  // Get the current context
+  final context = navigatorKey.currentContext;
+
+  if (context != null) {
+    print('âœ… Context available, showing dialog'); // DEBUG
+
+    showDialog(
+      context: context,
+      barrierDismissible: false, // Must tap button to close
+      builder: (context) => EvilTwinDialog(ssid: ssid, changes: changes),
+    );
+  } else {
+    print('âš ï¸ No context available to show dialog'); // DEBUG
+
+    // Retry after delay
+    Future.delayed(Duration(milliseconds: 1000), () {
+      final retryContext = navigatorKey.currentContext;
+      if (retryContext != null) {
+        print('âœ… Retry successful, showing dialog'); // DEBUG
+        showDialog(
+          context: retryContext,
+          barrierDismissible: false,
+          builder: (context) => EvilTwinDialog(ssid: ssid, changes: changes),
+        );
+      } else {
+        print('âŒ Retry failed - still no context'); // DEBUG
+      }
+    });
   }
+}
 
 // âœ… FIXED: MyApp with proper initialRoute handling
 class MyApp extends StatelessWidget {
@@ -374,8 +392,11 @@ class MyApp extends StatelessWidget {
             '/onboarding': (context) => const OnboardingScreen(),
             '/settings': (context) => const SettingsScreen(),
             '/trusted-networks': (context) => const TrustedNetworksScreen(),
-            '/wifi_inspector': (context) => WifiInspectorPage(
-                  wifi: ModalRoute.of(context)!.settings.arguments as WifiAccessPoint,
+            '/wifi_inspector':
+                (context) => WifiInspectorPage(
+                  wifi:
+                      ModalRoute.of(context)!.settings.arguments
+                          as WifiAccessPoint,
                 ),
             '/mitm_detection': (context) => MitmDetectionScreen(),
           },
@@ -397,7 +418,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   String? _dangerousNetworkEncryption;
   String? _currentConnectedSsid; // âœ… Track currently connected network
   Timer? _networkCheckTimer; // âœ… Timer to check current network
-  
+
   // âœ… NEW: VPN detection
   static const platform = MethodChannel('vpn_detection');
   bool _isVpnActive = false;
@@ -406,38 +427,42 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    
+
     WidgetsBinding.instance.addObserver(this);
-    
+
     // âœ… NEW: Check VPN status
     _checkVpnStatus();
     _startVpnMonitoring();
-    
+
     // âœ… NEW: Start checking currently connected network
     _startNetworkChecking();
-    
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final bgService = BackgroundMonitoringService();
       bgService.setContext(context);
       print('âœ… Context set!');
-      
+
       bgService.setOnDangerousNetworkDetected((network) async {
         print('ðŸ“± Callback: Dangerous network detected - ${network.ssid}');
-        
+
         // âœ… Check if we're currently connected to this network
         await _checkCurrentNetwork();
-        
+
         if (mounted && _currentConnectedSsid == network.ssid) {
-          print('ðŸ“± âœ… Showing banner - currently connected to ${network.ssid}');
+          print(
+            'ðŸ“± âœ… Showing banner - currently connected to ${network.ssid}',
+          );
           setState(() {
             _dangerousNetworkSsid = network.ssid;
             _dangerousNetworkEncryption = 'Open/None';
           });
         } else {
-          print('ðŸ“± â­ï¸ Not showing banner - not connected to ${network.ssid} (current: $_currentConnectedSsid)');
+          print(
+            'ðŸ“± â­ï¸ Not showing banner - not connected to ${network.ssid} (current: $_currentConnectedSsid)',
+          );
         }
       });
-      
+
       bgService.setOnDangerousNetworkCleared(() {
         print('ðŸ“± Callback: Dangerous network cleared');
         if (mounted) {
@@ -447,7 +472,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           });
         }
       });
-      
+
       _checkForPendingDangerousNetwork();
     });
   }
@@ -459,7 +484,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
-  
+
   // âœ… NEW: VPN detection methods
   Future<void> _checkVpnStatus() async {
     try {
@@ -478,7 +503,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     }
   }
-  
+
   void _startVpnMonitoring() {
     _vpnCheckTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
       if (mounted) {
@@ -486,12 +511,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     });
   }
-  
+
   // âœ… NEW: Check currently connected network
   void _startNetworkChecking() {
     // Check immediately
     _checkCurrentNetwork();
-    
+
     // Then check every 5 seconds
     _networkCheckTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
       if (mounted) {
@@ -499,12 +524,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     });
   }
-  
+
   Future<void> _checkCurrentNetwork() async {
     try {
       final wifiService = wifi_platform.WifiPlatformService();
       final currentSsid = await wifiService.getCurrentNetwork();
-      
+
       if (mounted) {
         setState(() {
           _currentConnectedSsid = currentSsid;
@@ -532,11 +557,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _checkForPendingDangerousNetwork() {
     final bgService = BackgroundMonitoringService();
     final dangerous = bgService.getLastDangerousNetwork();
-    
+
     if (dangerous != null) {
       print('ðŸ“± Dangerous network detected: ${dangerous.ssid}');
       print('ðŸ“± Currently connected to: $_currentConnectedSsid');
-      
+
       // âœ… CRITICAL FIX: Only show banner if currently connected to the dangerous network
       if (_currentConnectedSsid == dangerous.ssid) {
         print('ðŸ“± âœ… Showing banner - connected to dangerous network');
@@ -547,7 +572,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           });
         }
       } else {
-        print('ðŸ“± â­ï¸ Not showing banner - not connected to dangerous network');
+        print(
+          'ðŸ“± â­ï¸ Not showing banner - not connected to dangerous network',
+        );
         if (mounted) {
           setState(() {
             _dangerousNetworkSsid = null;
@@ -607,15 +634,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 if (_isVpnActive)
                   // VPN Active Banner (Blue) - User is protected
                   Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.blue.shade700,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: Colors.blue.shade400,
-                        width: 1,
-                      ),
+                      border: Border.all(color: Colors.blue.shade400, width: 1),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.blue.withOpacity(0.2),
@@ -663,9 +693,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ],
                     ),
                   )
-                
                 // Dangerous Network Banner (Red) - Only show if VPN is OFF
-                else if (_dangerousNetworkSsid != null && _dangerousNetworkEncryption != null)
+                else if (_dangerousNetworkSsid != null &&
+                    _dangerousNetworkEncryption != null)
                   Dismissible(
                     key: ValueKey('danger_banner'),
                     direction: DismissDirection.up,
@@ -677,8 +707,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     },
                     child: Container(
                       width: double.infinity,
-                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [Colors.red.shade700, Colors.red.shade900],
@@ -700,7 +736,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.warning_amber_rounded, color: Colors.white, size: 24),
+                              Icon(
+                                Icons.warning_amber_rounded,
+                                color: Colors.white,
+                                size: 24,
+                              ),
                               SizedBox(width: 12),
                               Expanded(
                                 child: Column(
@@ -725,7 +765,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   ],
                                 ),
                               ),
-                              Icon(Icons.vpn_key_off, color: Colors.white, size: 20),
+                              Icon(
+                                Icons.vpn_key_off,
+                                color: Colors.white,
+                                size: 20,
+                              ),
                             ],
                           ),
                           SizedBox(height: 12),
@@ -741,7 +785,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                     padding: EdgeInsets.symmetric(vertical: 8),
                                   ),
                                   onPressed: () async {
-                                    final bgService = BackgroundMonitoringService();
+                                    final bgService =
+                                        BackgroundMonitoringService();
                                     await bgService.openVPNApps();
                                   },
                                 ),
@@ -752,7 +797,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
-                
+
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 20.0),
                   child: Column(
@@ -772,7 +817,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           Text(
                             'WifiShield',
                             style: TextStyle(
-                              color: Theme.of(context).textTheme.titleLarge?.color,
+                              color:
+                                  Theme.of(context).textTheme.titleLarge?.color,
                               fontSize: 28,
                               fontWeight: FontWeight.bold,
                             ),
@@ -780,7 +826,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           const SizedBox(height: 30),
                         ],
                       ),
-                      
+
                       FeatureCard(
                         icon: Icons.wifi,
                         iconBackground: const Color(0xFF4361EE),
@@ -789,11 +835,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         onTap: () {
                           Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (context) => WifiScannerScreen()),
+                            MaterialPageRoute(
+                              builder: (context) => WifiScannerScreen(),
+                            ),
                           );
                         },
                       ),
-                      
+
                       FeatureCard(
                         icon: Icons.devices,
                         iconBackground: const Color(0xFF3A0CA3),
@@ -802,11 +850,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         onTap: () {
                           Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (context) => DeviceScannerScreen()),
+                            MaterialPageRoute(
+                              builder: (context) => DeviceScannerScreen(),
+                            ),
                           );
                         },
                       ),
-                      
+
                       FeatureCard(
                         icon: Icons.security,
                         iconBackground: const Color(0xFF3F37C9),
@@ -815,7 +865,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         onTap: () {
                           Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (context) => MitmDetectionScreen()),
+                            MaterialPageRoute(
+                              builder: (context) => MitmDetectionScreen(),
+                            ),
                           );
                         },
                       ),
@@ -824,25 +876,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         icon: Icons.wifi_lock,
                         iconBackground: const Color(0xFF7209B7),
                         title: 'Trusted Networks',
-                        subtitle: 'Manage trusted networks and detect Evil Twin attacks',
+                        subtitle:
+                            'Manage trusted networks and detect Evil Twin attacks',
                         onTap: () {
                           Navigator.pushNamed(context, '/trusted-networks');
                         },
                       ),
-                      
+
                       FeatureCard(
                         icon: Icons.school,
                         iconBackground: const Color(0xFF4CC9F0),
                         title: 'WiFi Security Academy',
-                        subtitle: 'Learn about threats and how to protect yourself',
+                        subtitle:
+                            'Learn about threats and how to protect yourself',
                         onTap: () {
                           Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (context) => EducationCenterScreen()),
+                            MaterialPageRoute(
+                              builder: (context) => EducationCenterScreen(),
+                            ),
                           );
                         },
                       ),
-                      
+
                       FeatureCard(
                         icon: Icons.history,
                         iconBackground: const Color(0xFF560BAD),
@@ -851,11 +907,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         onTap: () {
                           Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (context) => ScanHistoryScreen()),
+                            MaterialPageRoute(
+                              builder: (context) => ScanHistoryScreen(),
+                            ),
                           );
                         },
                       ),
-                      
+
                       const SizedBox(height: 20),
                     ],
                   ),
@@ -944,11 +1002,9 @@ class FeatureCard extends StatelessWidget {
                       Text(
                         subtitle,
                         style: TextStyle(
-                          color: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.color
-                              ?.withOpacity(0.7),
+                          color: Theme.of(
+                            context,
+                          ).textTheme.bodyMedium?.color?.withOpacity(0.7),
                           fontSize: 14,
                         ),
                       ),
@@ -958,11 +1014,9 @@ class FeatureCard extends StatelessWidget {
                 Icon(
                   Icons.arrow_forward_ios,
                   size: 16,
-                  color: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.color
-                      ?.withOpacity(0.5),
+                  color: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.color?.withOpacity(0.5),
                 ),
               ],
             ),
@@ -978,7 +1032,9 @@ Future<void> scanAndAlert() async {
   final ssid = await info.getWifiName();
   if (ssid != null && (ssid.isEmpty || ssid.toLowerCase().contains("open"))) {
     await showNotification(
-        "âš ï¸ Suspicious Network Found", "Avoid connecting to '[ssid]'");
+      "âš ï¸ Suspicious Network Found",
+      "Avoid connecting to '[ssid]'",
+    );
   }
 }
 
@@ -991,8 +1047,9 @@ Future<void> showNotification(String title, String message) async {
     priority: Priority.high,
   );
 
-  const NotificationDetails platformDetails =
-      NotificationDetails(android: androidDetails);
+  const NotificationDetails platformDetails = NotificationDetails(
+    android: androidDetails,
+  );
 
   await flutterLocalNotificationsPlugin.show(
     0,
