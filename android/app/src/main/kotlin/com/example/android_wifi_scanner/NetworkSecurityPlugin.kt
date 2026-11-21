@@ -18,10 +18,13 @@ class NetworkSecurityPlugin : FlutterPlugin, MethodCallHandler {
     private lateinit var context: Context
     
     private lateinit var hybridScanner: HybridNetworkScanner
+    private lateinit var arpScanner: ArpScanner
     private lateinit var dnsChecker: DnsChecker
     private lateinit var certificateValidator: CertificateValidator
     
     private var previousDevices: List<HybridNetworkScanner.Device>? = null
+    private var previousArpEntries: List<ArpScanner.ArpEntry>? = null
+    private var previousArpGatewayIp: String? = null
     
     companion object {
         private const val CHANNEL_NAME = "wifi_security/mitm"
@@ -38,6 +41,7 @@ class NetworkSecurityPlugin : FlutterPlugin, MethodCallHandler {
         context = binding.applicationContext
         
         hybridScanner = HybridNetworkScanner(context)
+        arpScanner = ArpScanner(context)
         dnsChecker = DnsChecker(context)
         certificateValidator = CertificateValidator()
         
@@ -86,6 +90,19 @@ class NetworkSecurityPlugin : FlutterPlugin, MethodCallHandler {
                 val currentDevices = hybridScanner.scanNetwork()
                 val networkThreat = hybridScanner.detectMitmThreats(currentDevices, previousDevices)
                 previousDevices = currentDevices
+
+                // Keep ARP evidence separate from the fallback network scan.
+                // A network scan cannot prove an ARP spoofing event.
+                val gatewayIp = hybridScanner.getGatewayIp()
+                if (gatewayIp != previousArpGatewayIp) {
+                    previousArpEntries = null
+                    previousArpGatewayIp = gatewayIp
+                }
+                val arpEntries = arpScanner.scanArpTable()
+                val arpResult = arpScanner.detectArpSpoofing(arpEntries, previousArpEntries)
+                if (arpEntries.isNotEmpty()) {
+                    previousArpEntries = arpEntries
+                }
                 
                 Log.d(TAG, "Network scan completed using: ${networkThreat.detectionMethod}")
                 Log.d(TAG, "Found ${currentDevices.size} devices on network")
@@ -95,6 +112,11 @@ class NetworkSecurityPlugin : FlutterPlugin, MethodCallHandler {
                 
                 // 3. SSL Security Check
                 val sslResult = certificateValidator.performSslSecurityCheck()
+                val dnsUnavailable = dnsResult.testResult.totalTests > 0 &&
+                    dnsResult.testResult.successfulTests == 0
+                val sslUnavailable = sslResult.certificateResults.isNotEmpty() &&
+                    sslResult.certificateResults.all { it.isNetworkError }
+                val detectionSucceeded = !(dnsUnavailable && sslUnavailable)
                 
                 // ========== DNS THREAT SCORING ==========
                 var dnsThreatScore = 0
@@ -102,15 +124,15 @@ class NetworkSecurityPlugin : FlutterPlugin, MethodCallHandler {
                 
                 when {
                     dnsSuccessRate == 0.0 -> {
-                        dnsThreatScore = 50
-                        Log.w(TAG, "🚨 CRITICAL: Complete DNS failure (0/${dnsResult.testResult.totalTests} succeeded)")
+                        dnsThreatScore = 0
+                        Log.w(TAG, "DNS unavailable (0/${dnsResult.testResult.totalTests} succeeded); not treating outage as hijacking")
                     }
                     dnsSuccessRate < 0.5 -> {
-                        dnsThreatScore = 35
+                        dnsThreatScore = 20
                         Log.w(TAG, "⚠️ HIGH: Majority DNS queries failed (${(dnsSuccessRate * 100).toInt()}% success rate)")
                     }
                     dnsSuccessRate < 0.75 -> {
-                        dnsThreatScore = 20
+                        dnsThreatScore = 10
                         Log.w(TAG, "⚠️ MEDIUM: Some DNS queries failed (${(dnsSuccessRate * 100).toInt()}% success rate)")
                     }
                     else -> {
@@ -119,17 +141,23 @@ class NetworkSecurityPlugin : FlutterPlugin, MethodCallHandler {
                 }
                 
                 // Bonus points if DNS is untrusted AND queries are failing
-                if (!dnsResult.dnsAreTrusted && dnsSuccessRate < 1.0) {
+                if (!dnsResult.dnsAreTrusted && dnsSuccessRate > 0.0 && dnsSuccessRate < 1.0) {
                     dnsThreatScore += 15
                     Log.w(TAG, "⚠️ Additional threat: Untrusted DNS + queries failing")
                 }
                 
                 // ========== COMBINE SCORES ==========
                 val networkScanScore = networkThreat.threatScore
-                val combinedScore = (networkScanScore + dnsThreatScore).coerceIn(0, 100)
+                val arpThreatScore = when {
+                    arpResult.spoofingDetected -> 60
+                    arpResult.changedMacs.isNotEmpty() -> 45
+                    else -> 0
+                }
+                val combinedScore = (networkScanScore + dnsThreatScore + arpThreatScore).coerceIn(0, 100)
                 
                 Log.d(TAG, "📊 Threat Scoring:")
                 Log.d(TAG, "   Network Scan Score: $networkScanScore/100")
+                Log.d(TAG, "   ARP Evidence Score: $arpThreatScore/100")
                 Log.d(TAG, "   DNS Threat Score: $dnsThreatScore/100")
                 Log.d(TAG, "   Combined Score: $combinedScore/100")
                 Log.d(TAG, "   Detection Threshold: $DETECTION_THRESHOLD")
@@ -150,6 +178,8 @@ class NetworkSecurityPlugin : FlutterPlugin, MethodCallHandler {
                 val mitmDetected = !isNetworkDown && (
                                  (combinedScore >= DETECTION_THRESHOLD && combinedScore < NETWORK_DOWN_THRESHOLD) ||
                                  networkThreat.threatDetected || 
+                                 arpResult.spoofingDetected ||
+                                 arpResult.changedMacs.isNotEmpty() ||
                                  (dnsSuccessRate > 0.0 && dnsSuccessRate < 0.5 && !dnsResult.dnsAreTrusted) ||
                                  dnsResult.testResult.hijackingDetected ||
                                  sslResult.threatDetected
@@ -158,6 +188,7 @@ class NetworkSecurityPlugin : FlutterPlugin, MethodCallHandler {
                 // ========== DETERMINE PRIMARY DETECTION TYPE ==========
                 val detectionType = when {
                     isNetworkDown -> "networkDown"  // ✅ NEW: Network down, not attack
+                    arpResult.spoofingDetected || arpResult.changedMacs.isNotEmpty() -> "arpSpoofing"
                     dnsResult.testResult.hijackingDetected -> "dnsHijacking"
                     networkThreat.threatDetected || (combinedScore >= DETECTION_THRESHOLD && combinedScore < NETWORK_DOWN_THRESHOLD) -> "networkAnomaly"
                     sslResult.selfSignedCount > 0 -> "sslStripping"
@@ -175,6 +206,7 @@ class NetworkSecurityPlugin : FlutterPlugin, MethodCallHandler {
                 // Build response
                 val response = hashMapOf<String, Any>(
                     "mitmDetected" to mitmDetected,
+                    "detectionSucceeded" to detectionSucceeded,
                     "detectionType" to detectionType,
                     "timestamp" to System.currentTimeMillis(),
                     "threatScore" to combinedScore,
@@ -200,15 +232,28 @@ class NetworkSecurityPlugin : FlutterPlugin, MethodCallHandler {
                     
                     // Keep arpSpoofing for backward compatibility
                     "arpSpoofing" to hashMapOf(
-                        "detected" to false,
-                        "duplicateMacCount" to 0,
-                        "changedMacCount" to 0,
-                        "duplicateMacs" to emptyList<Map<String, Any>>(),
-                        "changedMacs" to emptyList<Map<String, Any>>(),
-                        "gatewayCompromised" to false,
+                        "detected" to arpResult.spoofingDetected,
+                        "duplicateMacCount" to arpResult.duplicateMacs.size,
+                        "changedMacCount" to arpResult.changedMacs.size,
+                        "duplicateMacs" to arpResult.duplicateMacs.map {
+                            mapOf("macAddress" to it.macAddress, "ipAddresses" to it.ipAddresses)
+                        },
+                        "changedMacs" to arpResult.changedMacs.map {
+                            mapOf("ipAddress" to it.ipAddress, "oldMac" to it.oldMac, "newMac" to it.newMac)
+                        },
+                        "gatewayCompromised" to arpResult.changedMacs.any {
+                            it.ipAddress == (hybridScanner.getGatewayIp() ?: "")
+                        },
                         "gatewayIp" to (hybridScanner.getGatewayIp() ?: "unknown"),
-                        "gatewayMac" to "unavailable",
-                        "note" to "ARP scanning replaced with hybrid network scanning"
+                        "gatewayMac" to (arpEntries.firstOrNull {
+                            it.ipAddress == (hybridScanner.getGatewayIp() ?: "")
+                        }?.macAddress ?: "unavailable"),
+                        "scanAvailable" to !arpResult.permissionDenied,
+                        "note" to if (arpResult.permissionDenied) {
+                            "ARP table unavailable on this Android version"
+                        } else {
+                            "ARP evidence collected from the system table"
+                        }
                     ),
                     
                     // DNS Details

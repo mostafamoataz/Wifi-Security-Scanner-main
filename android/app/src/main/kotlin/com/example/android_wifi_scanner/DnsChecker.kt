@@ -84,7 +84,22 @@ class DnsChecker(private val context: Context) {
      */
     private fun isIspDns(dnsServer: String): Boolean {
         return ISP_DNS_PATTERNS.any { pattern ->
-            dnsServer.matches(Regex(pattern))
+            Regex(pattern).containsMatchIn(dnsServer)
+        }
+    }
+
+    private fun isSuspiciousAddress(ip: String, domain: String): Boolean {
+        if (ip.isBlank() || ip == "0.0.0.0" || ip == "::") return true
+
+        return try {
+            val address = InetAddress.getByName(ip)
+            val localAddress = address.isAnyLocalAddress ||
+                address.isLoopbackAddress ||
+                address.isLinkLocalAddress ||
+                address.isSiteLocalAddress
+            localAddress && !domain.endsWith(".local", ignoreCase = true)
+        } catch (e: Exception) {
+            true
         }
     }
     
@@ -123,13 +138,7 @@ class DnsChecker(private val context: Context) {
                 
                 // Check for obviously suspicious patterns
                 val isSuspicious = resolvedIps.any { ip ->
-                    // Flag if resolving to localhost, private IPs (except for local domains), or invalid IPs
-                    ip.startsWith("127.") ||           // Localhost
-                    ip.startsWith("0.0.0.") ||         // Invalid
-                    ip == "0.0.0.0" ||                 // Blocked/invalid
-                    (ip.startsWith("192.168.") && !domain.contains("local")) || // Private IP for public domain
-                    (ip.startsWith("10.") && !domain.contains("local")) ||      // Private IP for public domain
-                    ip.isEmpty()                        // Empty resolution
+                    isSuspiciousAddress(ip, domain)
                 }
                 
                 if (isSuspicious) {
@@ -166,9 +175,10 @@ class DnsChecker(private val context: Context) {
         
         Log.d(TAG, "DNS Resolution Results: $successfulTests/$totalTests successful (${(successRate * 100).toInt()}%)")
         
-        // Only detect hijacking if multiple tests fail or show suspicious patterns
+        // DNS timeouts are availability failures, not proof of hijacking. Only
+        // suspicious answers are evidence of tampering.
         val hijackingDetected = suspiciousResolutions.size >= 2 || 
-                               (suspiciousResolutions.size > 0 && successfulTests == 0)
+                               (suspiciousResolutions.size > 0 && successfulTests > 0)
         
         return DnsTestResult(
             hijackingDetected = hijackingDetected,

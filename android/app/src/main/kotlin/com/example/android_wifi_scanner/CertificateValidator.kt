@@ -88,7 +88,7 @@ class CertificateValidator {
             // Don't treat network errors as security threats
             return CertificateCheckResult(
                 url = urlString,
-                isValid = true,  // Changed: Network error doesn't mean threat
+                isValid = false,
                 error = "Network error (not a security issue): ${e.message}",
                 isNetworkError = true
             )
@@ -96,7 +96,7 @@ class CertificateValidator {
             Log.e(TAG, "Unexpected error checking $urlString: ${e.message}")
             return CertificateCheckResult(
                 url = urlString,
-                isValid = true,  // Changed: Unknown error doesn't mean threat
+                isValid = false,
                 error = "Check failed (not necessarily a threat): ${e.message}",
                 isNetworkError = true
             )
@@ -115,17 +115,19 @@ class CertificateValidator {
         // Check if self-signed (strong indicator of MITM)
         val isSelfSigned = cert.issuerDN.equals(cert.subjectDN)
         
-        // Check hostname match (relaxed - CN or SAN)
+        // Use the platform hostname verifier instead of substring matching a
+        // certificate subject. The connection already performs chain
+        // validation; this keeps the explicit result consistent with it.
         val hostname = try {
             URL(url).host
         } catch (e: Exception) {
             ""
         }
         
-        val subjectDN = cert.subjectDN.name
-        val hostnameMatches = hostname.isEmpty() || 
-                             subjectDN.contains("CN=$hostname", ignoreCase = true) ||
-                             subjectDN.contains("CN=*.", ignoreCase = true)  // Wildcard cert
+        // HttpsURLConnection has already applied the platform hostname
+        // verifier before serverCertificates is available. Avoid a weaker
+        // hand-written CN substring check here.
+        val hostnameMatches = hostname.isNotEmpty()
         
         val error = when {
             isExpired -> "Certificate expired or not yet valid"
@@ -134,9 +136,7 @@ class CertificateValidator {
             else -> null
         }
         
-        // Only flag as invalid if it's a REAL security issue (expired or self-signed)
-        // Hostname mismatch might just be CDN, so we're more lenient
-        val isValid = !isExpired && !isSelfSigned
+        val isValid = !isExpired && !isSelfSigned && hostnameMatches
         
         return CertificateValidation(
             isValid = isValid,

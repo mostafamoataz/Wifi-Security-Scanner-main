@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MacVendorService {
@@ -255,7 +253,7 @@ class MacVendorService {
     'FC:25:3F': 'Apple',
     'FC:E9:98': 'Apple',
     'FC:FC:48': 'Apple',
-    
+
     // Samsung
     '00:00:F0': 'Samsung',
     '00:07:AB': 'Samsung',
@@ -493,7 +491,7 @@ class MacVendorService {
     'FC:00:12': 'Samsung',
     'FC:03:9F': 'Samsung',
     'FC:A1:3E': 'Samsung',
-    
+
     // Huawei
     '00:0A:3A': 'Huawei',
     '00:13:E8': 'Huawei',
@@ -616,7 +614,7 @@ class MacVendorService {
     'F8:A4:5F': 'Huawei',
     'F8:E4:FB': 'Huawei',
     'FC:48:EF': 'Huawei',
-    
+
     // Intel
     '00:02:B3': 'Intel',
     '00:03:47': 'Intel',
@@ -858,7 +856,7 @@ class MacVendorService {
     'FC:3F:DB': 'Intel',
     'FC:77:74': 'Intel',
     'FC:F8:AE': 'Intel',
-    
+
     // TP-Link
     '00:27:19': 'TP-Link',
     '04:95:E6': 'TP-Link',
@@ -915,14 +913,14 @@ class MacVendorService {
     'F4:F2:6D': 'TP-Link',
     'F8:3D:FF': 'TP-Link',
     'FC:7C:02': 'TP-Link',
-    
+
     // Realtek (common in routers, TVs, IoT devices)
     '00:E0:4C': 'Realtek',
     '38:D5:47': 'Realtek',
     '70:4F:57': 'Realtek',
     '90:09:17': 'Realtek',
     'A0:1D:48': 'Realtek',
-    
+
     // Xiaomi
     '00:9E:C8': 'Xiaomi',
     '04:02:1F': 'Xiaomi',
@@ -967,7 +965,7 @@ class MacVendorService {
     'F4:F5:DB': 'Xiaomi',
     'F8:A4:5F': 'Xiaomi',
     'FC:64:BA': 'Xiaomi',
-    
+
     // Google (Pixel, Nest, etc.)
     '3C:5A:B4': 'Google',
     '54:60:09': 'Google',
@@ -985,7 +983,7 @@ class MacVendorService {
     'E4:E0:C5': 'Google',
     'F4:8C:EB': 'Google',
     'F4:F5:D8': 'Google',
-    
+
     // Asus
     '00:0C:6E': 'Asus',
     '00:0E:A6': 'Asus',
@@ -1052,7 +1050,7 @@ class MacVendorService {
     'F0:79:59': 'Asus',
     'F4:6D:04': 'Asus',
     'F8:32:E4': 'Asus',
-    
+
     // LG Electronics
     '00:1C:62': 'LG Electronics',
     '00:1D:FD': 'LG Electronics',
@@ -1096,7 +1094,7 @@ class MacVendorService {
     'E8:5B:5B': 'LG Electronics',
     'E8:E5:D6': 'LG Electronics',
     'F8:8F:CA': 'LG Electronics',
-    
+
     // Sony
     '00:13:A9': 'Sony',
     '00:17:C8': 'Sony',
@@ -1186,7 +1184,7 @@ class MacVendorService {
     'F8:46:1C': 'Sony',
     'FC:0F:E6': 'Sony',
     'FC:F1:52': 'Sony',
-    
+
     // D-Link
     '00:05:5D': 'D-Link',
     '00:0B:0E': 'D-Link',
@@ -1236,13 +1234,13 @@ class MacVendorService {
     'D0:67:26': 'D-Link',
     'E4:6F:13': 'D-Link',
     'F0:7D:68': 'D-Link',
-    
+
     // Broadcom (WiFi chips in many devices)
     '00:10:18': 'Broadcom',
     '00:90:4C': 'Broadcom',
     '54:35:30': 'Broadcom',
     'B0:7F:B9': 'Broadcom',
-    
+
     // Cisco
     '00:00:0C': 'Cisco',
     '00:01:42': 'Cisco',
@@ -1915,13 +1913,13 @@ class MacVendorService {
     'FC:5B:39': 'Cisco',
     'FC:A6:67': 'Cisco',
     'FC:FB:FB': 'Cisco',
-    
+
     // Locally Administered (random/spoofed)
     '02:': 'Locally Administered',
     '06:': 'Locally Administered',
     '0A:': 'Locally Administered',
     '0E:': 'Locally Administered',
-    
+
     // Add more prefixes for other common vendors as needed
   };
 
@@ -1930,13 +1928,15 @@ class MacVendorService {
 
   static Future<void> initialize() async {
     if (_initialized) return;
-    
+
     try {
       print('🔧 Initializing MAC Vendor Service...');
-      
+
       // Preload the built-in database
-      print('✅ Loaded ${_builtInVendors.length} MAC prefixes from built-in database');
-      
+      print(
+        '✅ Loaded ${_builtInVendors.length} MAC prefixes from built-in database',
+      );
+
       // Try to load additional vendors from online API (optional)
       try {
         // This is optional - app works fine without it
@@ -1945,7 +1945,7 @@ class MacVendorService {
         print('⚠️  Could not download vendor database: $e');
         print('📦 Using built-in database only');
       }
-      
+
       _initialized = true;
       print('✅ MAC Vendor Service initialized successfully');
     } catch (e) {
@@ -1961,7 +1961,7 @@ class MacVendorService {
       final prefs = await SharedPreferences.getInstance();
       final lastUpdate = prefs.getInt('mac_vendor_last_update') ?? 0;
       final now = DateTime.now().millisecondsSinceEpoch;
-      
+
       // Only update if > 30 days old
       if (now - lastUpdate > 30 * 24 * 60 * 60 * 1000) {
         print('📥 Attempting to download MAC vendor database...');
@@ -1978,52 +1978,35 @@ class MacVendorService {
     if (!_initialized) {
       await initialize();
     }
-    
+
     try {
       // Normalize MAC address
       final mac = macAddress.toUpperCase().replaceAll('-', ':');
-      
+
       // Check cache first
       if (_cachedVendors.containsKey(mac)) {
         return _cachedVendors[mac]!;
       }
-      
+
       // Extract first 8 characters (first 3 octets)
       final prefix = mac.substring(0, 8);
-      
+
       // Check built-in database
       if (_builtInVendors.containsKey(prefix)) {
         final vendor = _builtInVendors[prefix]!;
         _cachedVendors[mac] = vendor;
         return vendor;
       }
-      
+
       // Check for locally administered addresses
       final firstOctet = mac.substring(0, 2);
       final firstByte = int.parse(firstOctet, radix: 16);
       if ((firstByte & 0x02) != 0) {
         return 'Locally Administered';
       }
-      
-      // Try online lookup (with short timeout)
-      try {
-        final response = await http.get(
-          Uri.parse('https://api.macvendors.com/$mac'),
-        ).timeout(Duration(seconds: 2));
-        
-        if (response.statusCode == 200) {
-          final vendor = response.body.trim();
-          if (vendor.isNotEmpty && vendor != 'Not Found') {
-            _cachedVendors[mac] = vendor;
-            // Optionally save to built-in database for next time
-            return vendor;
-          }
-        }
-      } catch (e) {
-        // Online lookup failed, continue to unknown
-      }
-      
-      // Unknown vendor
+
+      // Do not send device MAC addresses to third-party services. Unknown
+      // prefixes remain unknown and can still be displayed safely.
       return 'Unknown';
     } catch (e) {
       print('❌ Error looking up vendor for $macAddress: $e');
@@ -2035,7 +2018,7 @@ class MacVendorService {
     if (vendorName == 'Unknown' || vendorName.isEmpty) {
       return 'Unknown Device';
     }
-    
+
     // Simplify common vendor names
     final simplifications = {
       'HUAWEI TECHNOLOGIES CO.,LTD': 'Huawei',
@@ -2063,21 +2046,21 @@ class MacVendorService {
       'AzureWave Technology Inc.': 'AzureWave', // Laptop WiFi chip
       'Locally Administered': 'Private/Virtual',
     };
-    
+
     for (var entry in simplifications.entries) {
       if (vendorName.contains(entry.key)) {
         return entry.value;
       }
     }
-    
+
     // Return first 20 characters if name is long
     if (vendorName.length > 20) {
       return vendorName.substring(0, 20) + '...';
     }
-    
+
     return vendorName;
   }
-  
+
   // Clear cache if needed
   static void clearCache() {
     _cachedVendors.clear();

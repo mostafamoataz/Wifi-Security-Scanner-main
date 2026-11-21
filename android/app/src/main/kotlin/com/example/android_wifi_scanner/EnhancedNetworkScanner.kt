@@ -26,9 +26,9 @@ class EnhancedNetworkScanner(private val context: Context) {
         private const val PING_TIMEOUT = 1000
         
         // ADJUSTED THRESHOLDS for better ARP spoofing detection
-        private const val SUSPICIOUS_LATENCY_MS = 100.0  // Lowered from 200 (ARP spoofing adds 50-150ms)
-        private const val HIGH_LATENCY_MS = 150.0  // NEW: Threshold for very high latency
-        private const val LATENCY_STD_DEV_THRESHOLD = 40.0  // NEW: Standard deviation threshold
+        private const val SUSPICIOUS_LATENCY_MS = 200.0
+        private const val HIGH_LATENCY_MS = 300.0
+        private const val LATENCY_STD_DEV_THRESHOLD = 80.0
     }
     
     private val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -80,49 +80,49 @@ class EnhancedNetworkScanner(private val context: Context) {
             // CRITICAL: Gateway completely unreachable
             if (gatewayAnalysis.completelyUnreachable) {
                 threats.add("Gateway completely unreachable")
-                threatScore += 60  
+                // An unreachable gateway is usually a sleep/power-saving or
+                // network outage condition, not evidence of MITM.
                 Log.e(TAG, "🚨 CRITICAL: Gateway is completely unreachable - likely MITM!")
             }
             // NEW: Partial failure (some pings work, some don't)
             else if (gatewayAnalysis.partialFailure) {
                 threats.add("Intermittent gateway connectivity")
-                threatScore += 40
                 Log.w(TAG, "⚠️ Gateway partially unreachable - possible MITM")
             }
             // High latency indicates possible MITM
             else if (gatewayAnalysis.avgLatency > HIGH_LATENCY_MS) {
                 threats.add("Very high gateway latency (${gatewayAnalysis.avgLatency.toInt()}ms)")
-                threatScore += 35  // Increased from 30
+                threatScore += 10
                 Log.w(TAG, "⚠️ Very high gateway latency: ${gatewayAnalysis.avgLatency}ms")
             }
             else if (gatewayAnalysis.suspiciousLatency) {
                 threats.add("High gateway latency (${gatewayAnalysis.avgLatency.toInt()}ms)")
-                threatScore += 25  // Increased from 20
+                threatScore += 5
                 Log.w(TAG, "⚠️ Suspicious gateway latency: ${gatewayAnalysis.avgLatency}ms")
             }
             
             // High variance indicates possible packet manipulation
             if (gatewayAnalysis.highVariance) {
                 threats.add("Inconsistent network performance")
-                threatScore += 20  // Increased from 10
+                threatScore += 5
                 Log.w(TAG, "⚠️ High latency variance detected (StdDev: ${gatewayAnalysis.stdDev.toInt()}ms)")
             }
             
             // Combined indicators are more serious
             if (gatewayAnalysis.suspiciousLatency && gatewayAnalysis.highVariance) {
                 threats.add("Gateway behavior consistent with MITM attack")
-                threatScore += 15  // Additional points for combination
+                threatScore += 5
             }
         } else {
             // Gateway analysis completely failed
             threats.add("Unable to analyze gateway")
-            threatScore += 30
+            // Missing gateway telemetry is an incomplete scan, not a threat.
         }
         
         // Check for routing anomalies
         if (detectRoutingAnomaly()) {
             threats.add("Routing anomaly detected")
-            threatScore += 20
+            threatScore += 5
         }
         
         // Cap at 100
@@ -335,7 +335,9 @@ class EnhancedNetworkScanner(private val context: Context) {
             
             // In MITM, gateway latency might be HIGHER than external
             // (because attacker machine is slow)
-            if (gatewayLatency > externalLatency * 0.8) {
+            if (externalLatency > 0 &&
+                gatewayLatency > HIGH_LATENCY_MS &&
+                gatewayLatency > externalLatency * 2.0) {
                 Log.w(TAG, "⚠️ Gateway latency ($gatewayLatency) unusually high vs external ($externalLatency)")
                 return@withContext true
             }

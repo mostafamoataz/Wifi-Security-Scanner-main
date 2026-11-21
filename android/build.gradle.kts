@@ -5,7 +5,7 @@ buildscript {
     }
     dependencies {
         // Android Gradle Plugin version (ensure compatibility with your project)
-        classpath("com.android.tools.build:gradle:7.0.4") // Update this version as necessary
+        classpath("com.android.tools.build:gradle:8.7.0")
         // Kotlin Gradle Plugin
        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21")
        classpath("com.google.gms:google-services:4.4.4")

@@ -86,7 +86,8 @@ class NetworkFingerprint {
 }
 
 class NetworkFingerprintingService {
-  static final NetworkFingerprintingService _instance = NetworkFingerprintingService._internal();
+  static final NetworkFingerprintingService _instance =
+      NetworkFingerprintingService._internal();
   factory NetworkFingerprintingService() => _instance;
   NetworkFingerprintingService._internal();
 
@@ -174,6 +175,10 @@ class NetworkFingerprintingService {
     return '';
   }
 
+  bool _isUsableMac(String value) {
+    return RegExp(r'^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$').hasMatch(value);
+  }
+
   // ✅ NEW: Check if MAC belongs to known mesh vendor
   bool isKnownMeshVendor(String macAddress) {
     final prefix = getVendorPrefix(macAddress);
@@ -201,20 +206,20 @@ class NetworkFingerprintingService {
 
     // Check 2: Is this a known mesh vendor?
     final isKnownMesh = isKnownMeshVendor(oldMac) && isKnownMeshVendor(newMac);
-    
+
     // Check 3: Have we seen multiple BSSIDs for this SSID before?
     final meshGroup = await _getMeshGroup(ssid);
-    
+
     if (meshGroup != null) {
       // We've seen this mesh network before
       final bssids = (meshGroup['bssid_list'] as String).split(',');
-      
+
       // Add new BSSID to the group
       if (!bssids.contains(newMac)) {
         bssids.add(newMac);
         await _updateMeshGroup(ssid, bssids);
       }
-      
+
       print('✅ Legitimate mesh network: $ssid (${bssids.length} APs)');
       return true;
     }
@@ -239,7 +244,7 @@ class NetworkFingerprintingService {
       whereArgs: [ssid],
       limit: 1,
     );
-    
+
     if (result != null && result.isNotEmpty) {
       return result.first;
     }
@@ -250,7 +255,7 @@ class NetworkFingerprintingService {
   Future<void> _createMeshGroup(String ssid, String mac1, String mac2) async {
     final vendorPrefix = getVendorPrefix(mac1);
     final bssidList = '$mac1,$mac2';
-    
+
     await _database?.insert('mesh_network_groups', {
       'ssid': ssid,
       'vendor_prefix': vendorPrefix,
@@ -297,10 +302,12 @@ class NetworkFingerprintingService {
 
     final changes = <String>[];
     String severity = 'low';
-    int threatScore = 0;  
+    int threatScore = 0;
 
     // ✅ CHECK 1: Gateway MAC (with mesh detection)
-    if (stored.gatewayMac != gatewayMac) {
+    if (_isUsableMac(stored.gatewayMac) &&
+        _isUsableMac(gatewayMac) &&
+        stored.gatewayMac != gatewayMac) {
       final isMesh = await isLegitimeMeshNetwork(
         ssid: ssid,
         oldMac: stored.gatewayMac,
@@ -308,14 +315,30 @@ class NetworkFingerprintingService {
       );
 
       if (isMesh) {
-        changes.add('Connected to different mesh AP: ${stored.gatewayMac} → $gatewayMac');
+        changes.add(
+          'Connected to different mesh AP: ${stored.gatewayMac} → $gatewayMac',
+        );
         severity = 'info';
-        await _logChange(bssid, 'mesh_roaming', stored.gatewayMac, gatewayMac, 'info');
+        await _logChange(
+          bssid,
+          'mesh_roaming',
+          stored.gatewayMac,
+          gatewayMac,
+          'info',
+        );
       } else {
         changes.add('Gateway MAC changed: ${stored.gatewayMac} → $gatewayMac');
-        changes.add('Manufacturer changed: ${getVendorPrefix(stored.gatewayMac)} → ${getVendorPrefix(gatewayMac)}');
-        threatScore += 40;  // High threat
-        await _logChange(bssid, 'gateway_mac', stored.gatewayMac, gatewayMac, 'critical');
+        changes.add(
+          'Manufacturer changed: ${getVendorPrefix(stored.gatewayMac)} → ${getVendorPrefix(gatewayMac)}',
+        );
+        threatScore += 40; // High threat
+        await _logChange(
+          bssid,
+          'gateway_mac',
+          stored.gatewayMac,
+          gatewayMac,
+          'critical',
+        );
       }
     }
 
@@ -323,28 +346,61 @@ class NetworkFingerprintingService {
     if (stored.gatewayIp != gatewayIp) {
       changes.add('Gateway IP changed: ${stored.gatewayIp} → $gatewayIp');
       threatScore += 30;
-      await _logChange(bssid, 'gateway_ip', stored.gatewayIp, gatewayIp, 'high');
+      await _logChange(
+        bssid,
+        'gateway_ip',
+        stored.gatewayIp,
+        gatewayIp,
+        'high',
+      );
     }
 
     // ✅ CHECK 3: DNS servers
     if (!_listsEqual(stored.dnsServers, dnsServers)) {
-      changes.add('DNS servers changed: ${stored.dnsServers.join(', ')} → ${dnsServers.join(', ')}');
+      changes.add(
+        'DNS servers changed: ${stored.dnsServers.join(', ')} → ${dnsServers.join(', ')}',
+      );
       threatScore += 25;
-      await _logChange(bssid, 'dns_servers', stored.dnsServers.join(','), dnsServers.join(','), 'high');
+      await _logChange(
+        bssid,
+        'dns_servers',
+        stored.dnsServers.join(','),
+        dnsServers.join(','),
+        'high',
+      );
     }
 
     // ✅ CHECK 4: Encryption (with downgrade detection)
     if (stored.encryptionType != encryptionType) {
-      final isDowngrade = _isEncryptionDowngrade(stored.encryptionType, encryptionType);
-      
+      final isDowngrade = _isEncryptionDowngrade(
+        stored.encryptionType,
+        encryptionType,
+      );
+
       if (isDowngrade) {
-        changes.add('⚠️ SECURITY DOWNGRADE: ${stored.encryptionType} → $encryptionType');
-        threatScore += 35;  // Critical for downgrade
-        await _logChange(bssid, 'encryption_downgrade', stored.encryptionType, encryptionType, 'critical');
+        changes.add(
+          '⚠️ SECURITY DOWNGRADE: ${stored.encryptionType} → $encryptionType',
+        );
+        threatScore += 35; // Critical for downgrade
+        await _logChange(
+          bssid,
+          'encryption_downgrade',
+          stored.encryptionType,
+          encryptionType,
+          'critical',
+        );
       } else {
-        changes.add('Encryption changed: ${stored.encryptionType} → $encryptionType');
+        changes.add(
+          'Encryption changed: ${stored.encryptionType} → $encryptionType',
+        );
         threatScore += 15;
-        await _logChange(bssid, 'encryption_type', stored.encryptionType, encryptionType, 'high');
+        await _logChange(
+          bssid,
+          'encryption_type',
+          stored.encryptionType,
+          encryptionType,
+          'high',
+        );
       }
     }
 
@@ -357,7 +413,7 @@ class NetworkFingerprintingService {
 
     // ✅ CALCULATE FINAL SEVERITY based on threat score
     if (threatScore >= 50) {
-      severity = 'critical';  // Evil Twin detected!
+      severity = 'critical'; // Evil Twin detected!
     } else if (threatScore >= 30) {
       severity = 'high';
     } else if (threatScore >= 15) {
@@ -373,7 +429,7 @@ class NetworkFingerprintingService {
       'hasChanges': changes.isNotEmpty,
       'changes': changes,
       'severity': severity,
-      'threatScore': threatScore,  // ✅ NEW: Include score in result
+      'threatScore': threatScore, // ✅ NEW: Include score in result
     };
   }
 
@@ -387,10 +443,10 @@ class NetworkFingerprintingService {
       'Open': 0,
       'None': 0,
     };
-    
+
     final oldLevel = securityLevels[oldEncryption] ?? 0;
     final newLevel = securityLevels[newEncryption] ?? 0;
-    
+
     // Downgrade = moved to lower security
     return newLevel < oldLevel;
   }
@@ -400,13 +456,10 @@ class NetworkFingerprintingService {
     if (current == null) return;
 
     final newScore = (current.trustScore + delta).clamp(0, 100);
-    
+
     await _database?.update(
       'network_fingerprints',
-      {
-        'trust_score': newScore,
-        'last_seen': DateTime.now().toIso8601String(),
-      },
+      {'trust_score': newScore, 'last_seen': DateTime.now().toIso8601String()},
       where: 'network_id = ?',
       whereArgs: [bssid],
     );
@@ -419,7 +472,7 @@ class NetworkFingerprintingService {
       whereArgs: [bssid],
       limit: 1,
     );
-    
+
     if (result != null && result.isNotEmpty) {
       return NetworkFingerprint.fromMap(result.first);
     }
@@ -507,7 +560,7 @@ class NetworkFingerprintingService {
   Future<List<NetworkFingerprint>> getAllFingerprints() async {
     final result = await _database?.query('network_fingerprints');
     if (result == null || result.isEmpty) return [];
-    
+
     return result.map((map) => NetworkFingerprint.fromMap(map)).toList();
   }
 
@@ -527,7 +580,7 @@ class NetworkFingerprintingService {
       whereArgs: [1],
       orderBy: 'trust_score DESC',
     );
-    
+
     if (result == null || result.isEmpty) return [];
     return result.map((map) => NetworkFingerprint.fromMap(map)).toList();
   }
@@ -540,7 +593,7 @@ class NetworkFingerprintingService {
       whereArgs: [50, 0],
       orderBy: 'trust_score ASC',
     );
-    
+
     if (result == null || result.isEmpty) return [];
     return result.map((map) => NetworkFingerprint.fromMap(map)).toList();
   }
@@ -554,7 +607,7 @@ class NetworkFingerprintingService {
       orderBy: 'detected_at DESC',
       limit: 50,
     );
-    
+
     return result ?? [];
   }
 

@@ -10,32 +10,33 @@ import 'wifi_platform_service.dart';
 /// Enhanced Background Monitoring Service
 /// Shows notification + dialog for dangerous connections
 class BackgroundMonitoringService {
-  static final BackgroundMonitoringService _instance = 
+  static final BackgroundMonitoringService _instance =
       BackgroundMonitoringService._internal();
   factory BackgroundMonitoringService() => _instance;
   BackgroundMonitoringService._internal();
 
-  final FlutterLocalNotificationsPlugin _notifications = 
+  final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
   final WifiPlatformService _wifiService = WifiPlatformService();
   final Connectivity _connectivity = Connectivity();
-  
+
   // For showing dialogs
   BuildContext? _context;
-  
+
   // ✅ NEW: Callback for dangerous network detection (for home screen banner)
   Function(WifiNetwork)? _onDangerousNetworkDetected;
   Function()? _onDangerousNetworkCleared;
-  
+
   // Timers
   Timer? _scanTimer;
   Timer? _connectionMonitor;
   bool _isMonitoring = false;
-  
+  bool _scanInProgress = false;
+
   // Track warned networks
   final Set<String> _warnedNetworks = {};
   final List<DangerousNetwork> _currentDangerousNetworks = [];
-  
+
   String? _lastConnectedSSID;
   WifiNetwork? _lastDangerousNetwork; // ✅ Store last dangerous network
   bool _isInitialized = false;
@@ -62,9 +63,11 @@ class BackgroundMonitoringService {
   Future<void> initialize() async {
     if (_isInitialized) return;
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
     const initSettings = InitializationSettings(android: androidSettings);
-    
+
     // Add notification tap handler
     await _notifications.initialize(
       initSettings,
@@ -76,31 +79,33 @@ class BackgroundMonitoringService {
         print('   Notification ID: ${response.id}');
         print('   Last dangerous network: ${_lastDangerousNetwork?.ssid}');
         print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        
+
         try {
           // ✅ Check if this is a connection warning notification
           if (response.id == 8888 && _lastDangerousNetwork != null) {
             print('🎯 Connection warning notification (ID: 8888) tapped');
-            print('📱 Dangerous network available: ${_lastDangerousNetwork!.ssid}');
-            
+            print(
+              '📱 Dangerous network available: ${_lastDangerousNetwork!.ssid}',
+            );
+
             // Small delay to ensure app transitions to foreground
             await Future.delayed(Duration(milliseconds: 800));
-            
+
             // The HomeScreen will detect the pending dangerous network via didChangeAppLifecycleState
             print('✅ App will check for pending dangerous network on resume');
             return;
           }
-          
+
           // Fallback: Show dialog if we have a context
           if (_context != null && _lastDangerousNetwork != null) {
             print('✅ Context available, showing dialog');
-            
+
             final network = _lastDangerousNetwork!;
             print('📱 About to show dialog for: ${network.ssid}');
-            
+
             // Show dialog
             await _showDangerousConnectionDialog(network);
-            
+
             print('✅ Dialog shown successfully!');
           } else {
             print('⚠️ Cannot show dialog - Context or network info missing');
@@ -120,7 +125,7 @@ class BackgroundMonitoringService {
   /// Start periodic scanning
   Future<void> startPeriodicScanning() async {
     final prefs = await PreferencesService.getInstance();
-    
+
     if (!prefs.backgroundMonitoring) {
       await stopPeriodicScanning();
       return;
@@ -128,7 +133,7 @@ class BackgroundMonitoringService {
 
     await startTimerMonitoring();
     await startConnectionMonitoring();
-    
+
     print('✅ Background monitoring started');
   }
 
@@ -145,19 +150,23 @@ class BackgroundMonitoringService {
       print('⚠️ Timer monitoring already running');
       return;
     }
-    
+
     _isMonitoring = true;
     print('🎯 Starting timer-based monitoring...');
-    
+
     await _scanForDangerousNetworks();
-    
+
     final prefs = await PreferencesService.getInstance();
-    final intervalMinutes = prefs.scanFrequency;
-    
-    _scanTimer = Timer.periodic(Duration(minutes: intervalMinutes), (timer) async {
-      await _scanForDangerousNetworks();
+    final intervalMinutes = prefs.scanFrequency.clamp(1, 1440).toInt();
+
+    _scanTimer = Timer.periodic(Duration(minutes: intervalMinutes), (
+      timer,
+    ) async {
+      if (!_scanInProgress) {
+        await _scanForDangerousNetworks();
+      }
     });
-    
+
     print('✅ Timer monitoring started (${intervalMinutes}min interval)');
   }
 
@@ -189,7 +198,7 @@ class BackgroundMonitoringService {
   Future<void> _checkCurrentConnection() async {
     try {
       final currentSSID = await _wifiService.getCurrentNetwork();
-      
+
       if (currentSSID == null || currentSSID.isEmpty) {
         if (_lastConnectedSSID != null) {
           print('📴 Disconnected from: $_lastConnectedSSID');
@@ -201,7 +210,7 @@ class BackgroundMonitoringService {
         _lastConnectedSSID = null;
         return;
       }
-      
+
       if (currentSSID == _lastConnectedSSID) {
         // ✅ NEW: Even if same connection, check if VPN status changed
         if (_lastDangerousNetwork != null) {
@@ -214,13 +223,12 @@ class BackgroundMonitoringService {
         }
         return; // Same connection
       }
-      
+
       print('🔄 WiFi connection changed: $_lastConnectedSSID → $currentSSID');
       _lastConnectedSSID = currentSSID;
-      
+
       // Check security immediately
       await _checkConnectionSecurity(currentSSID);
-      
     } catch (e) {
       print('❌ Connection check error: $e');
     }
@@ -230,20 +238,23 @@ class BackgroundMonitoringService {
   Future<void> _checkConnectionSecurity(String ssid) async {
     try {
       WifiNetwork connectedNetwork;
-      
+
       // Try to get network details using cached results
       try {
-        final networks = await _wifiService.getWifiNetworks(forceRefresh: false);
+        final networks = await _wifiService.getWifiNetworks(
+          forceRefresh: false,
+        );
         connectedNetwork = networks.firstWhere(
           (n) => n.ssid == ssid,
-          orElse: () => WifiNetwork(
-            ssid: ssid,
-            bssid: 'unknown_${DateTime.now().millisecondsSinceEpoch}',
-            signalLevel: 0,
-            isSecure: false, // Assume dangerous if can't verify
-            frequency: 0,
-            capabilities: '',
-          ),
+          orElse:
+              () => WifiNetwork(
+                ssid: ssid,
+                bssid: 'unknown_${DateTime.now().millisecondsSinceEpoch}',
+                signalLevel: 0,
+                isSecure: false, // Assume dangerous if can't verify
+                frequency: 0,
+                capabilities: '',
+              ),
         );
       } catch (e) {
         print('⚠️ WiFi scan failed, assuming dangerous: $e');
@@ -256,16 +267,18 @@ class BackgroundMonitoringService {
           capabilities: '',
         );
       }
-      
+
       final encryption = _getEncryptionType(connectedNetwork.capabilities);
       final isDangerous = encryption == 'Open/None' || encryption == 'WEP';
-      
-      print('🔍 Network: $ssid, Encryption: $encryption, Dangerous: $isDangerous');
-      
+
+      print(
+        '🔍 Network: $ssid, Encryption: $encryption, Dangerous: $isDangerous',
+      );
+
       if (isDangerous) {
         final vpnActive = await _checkVPNStatus();
         print('🛡️ VPN Status: ${vpnActive ? "Active" : "NOT Active"}');
-        
+
         if (!vpnActive) {
           // NO VPN - Send notification ONLY (no immediate dialog)
           print('⚠️ DANGER: No VPN protection!');
@@ -287,7 +300,6 @@ class BackgroundMonitoringService {
       } else {
         print('✅ Connected to secure network: $ssid ($encryption)');
       }
-      
     } catch (e) {
       print('❌ Security check error: $e');
     }
@@ -299,9 +311,9 @@ class BackgroundMonitoringService {
       print('⚠️ No context available for dialog');
       return;
     }
-    
+
     print('📱 Showing danger dialog for ${network.ssid}');
-    
+
     try {
       await showDialog(
         context: _context!,
@@ -357,7 +369,11 @@ class BackgroundMonitoringService {
                       SizedBox(height: 8),
                       Row(
                         children: [
-                          Icon(Icons.lock_open, color: Colors.red.shade700, size: 20),
+                          Icon(
+                            Icons.lock_open,
+                            color: Colors.red.shade700,
+                            size: 20,
+                          ),
                           SizedBox(width: 8),
                           Text(
                             'Encryption: Open/None',
@@ -371,7 +387,11 @@ class BackgroundMonitoringService {
                       SizedBox(height: 4),
                       Row(
                         children: [
-                          Icon(Icons.shield_outlined, color: Colors.red.shade700, size: 20),
+                          Icon(
+                            Icons.shield_outlined,
+                            color: Colors.red.shade700,
+                            size: 20,
+                          ),
                           SizedBox(width: 8),
                           Text(
                             'VPN Status: NOT ACTIVE',
@@ -451,10 +471,7 @@ class BackgroundMonitoringService {
           Expanded(
             child: Text(
               text,
-              style: TextStyle(
-                fontSize: 13,
-                color: Colors.red.shade800,
-              ),
+              style: TextStyle(fontSize: 13, color: Colors.red.shade800),
             ),
           ),
         ],
@@ -467,11 +484,11 @@ class BackgroundMonitoringService {
     try {
       final connectivityResult = await _connectivity.checkConnectivity();
       print('🔍 Connectivity check result: $connectivityResult');
-      
+
       // connectivityResult is a List<ConnectivityResult>
       final isVpn = connectivityResult.contains(ConnectivityResult.vpn);
       print('🔍 VPN detected: $isVpn');
-      
+
       return isVpn;
     } catch (e) {
       print('⚠️ VPN check failed: $e');
@@ -480,7 +497,10 @@ class BackgroundMonitoringService {
   }
 
   /// Send connection warning notification
-  Future<void> _sendConnectionWarning(WifiNetwork network, bool vpnActive) async {
+  Future<void> _sendConnectionWarning(
+    WifiNetwork network,
+    bool vpnActive,
+  ) async {
     final prefs = await PreferencesService.getInstance();
     if (!prefs.notificationsEnabled) {
       print('⚠️ Notifications disabled in settings');
@@ -494,8 +514,9 @@ class BackgroundMonitoringService {
     }
 
     final title = '🚨 URGENT: Dangerous Network!';
-    final body = 'Connected to ${network.ssid} (Open Network)\n\n⚠️ Tap here to protect yourself';
-  
+    final body =
+        'Connected to ${network.ssid} (Open Network)\n\n⚠️ Tap here to protect yourself';
+
     final androidDetails = AndroidNotificationDetails(
       'urgent_connection_warnings',
       'Connection Warnings',
@@ -517,7 +538,7 @@ class BackgroundMonitoringService {
         summaryText: '⚠️ Tap to enable VPN protection',
       ),
     );
-    
+
     await _notifications.show(
       8888,
       title,
@@ -525,16 +546,19 @@ class BackgroundMonitoringService {
       NotificationDetails(android: androidDetails),
       payload: network.ssid,
     );
-    
+
     _warnedNetworks.add(connectionKey);
-    print('🚨 Connection warning notification sent (ID: 8888, SSID: ${network.ssid})');
+    print(
+      '🚨 Connection warning notification sent (ID: 8888, SSID: ${network.ssid})',
+    );
   }
 
   /// VPN Protected notification
   Future<void> _sendVPNProtectedNotification(WifiNetwork network) async {
     final title = '✅ VPN Protection Active';
-    final body = 'Connected to ${network.ssid}\nYour traffic is encrypted. You\'re safe!';
-    
+    final body =
+        'Connected to ${network.ssid}\nYour traffic is encrypted. You\'re safe!';
+
     final androidDetails = AndroidNotificationDetails(
       'vpn_protected',
       'VPN Protection Status',
@@ -550,14 +574,14 @@ class BackgroundMonitoringService {
         summaryText: '✅ Protected',
       ),
     );
-    
+
     await _notifications.show(
       7777,
       title,
       body,
       NotificationDetails(android: androidDetails),
     );
-    
+
     print('✅ VPN protected notification sent');
   }
 
@@ -565,7 +589,7 @@ class BackgroundMonitoringService {
   Future<void> openVPNApps() async {
     try {
       print('🎯 Opening VPN app on Play Store...');
-      
+
       // ✅ VPN app IDs and their package names (in priority order)
       final vpnApps = [
         ('com.windscribe.vpn', 'Windscribe'),
@@ -573,18 +597,19 @@ class BackgroundMonitoringService {
         ('com.tunnelbear.android', 'TunnelBear'),
         ('com.anchorfree.hotspotshield.vpn', 'Hotspot Shield'),
       ];
-      
+
       // Try opening each VPN app's Play Store page in order
       for (final (packageName, appName) in vpnApps) {
         try {
           print('📱 Opening Play Store for: $appName');
-          final playStoreUrl = 'https://play.google.com/store/apps/details?id=$packageName';
-          
+          final playStoreUrl =
+              'https://play.google.com/store/apps/details?id=$packageName';
+
           await launchUrl(
             Uri.parse(playStoreUrl),
             mode: LaunchMode.externalApplication,
           );
-          
+
           print('✅ Opened Play Store for: $appName');
           print('📌 User can now tap "Open" to launch the VPN app');
           return;
@@ -593,7 +618,7 @@ class BackgroundMonitoringService {
           continue;
         }
       }
-      
+
       // Fallback: Open generic VPN search
       print('⚠️ Opening generic VPN search...');
       try {
@@ -607,7 +632,6 @@ class BackgroundMonitoringService {
       } catch (e) {
         print('❌ Failed to open Play Store: $e');
       }
-      
     } catch (e) {
       print('❌ Error in openVPNApps: $e');
     }
@@ -615,24 +639,26 @@ class BackgroundMonitoringService {
 
   /// Scan for dangerous networks (PROXIMITY - Disabled notifications)
   Future<void> _scanForDangerousNetworks() async {
+    if (_scanInProgress) return;
+    _scanInProgress = true;
     try {
       print('🔍 Scanning for dangerous networks...');
-      
+
       // ✅ NEW: Skip scan if VPN is active (Android blocks WiFi scan with VPN for security)
       final vpnActive = await _checkVPNStatus();
       if (vpnActive) {
         print('⏭️ Skipping WiFi scan - VPN is active (user is protected)');
         return;
       }
-      
+
       final networks = await _wifiService.getWifiNetworks();
       final List<DangerousNetwork> dangerousNetworks = [];
       int newDangerousCount = 0;
-      
+
       for (var network in networks) {
         final encryption = _getEncryptionType(network.capabilities);
         final riskLevel = _getRiskLevel(encryption);
-        
+
         if (riskLevel == 'HIGH') {
           final dangerous = DangerousNetwork(
             ssid: network.ssid,
@@ -640,9 +666,9 @@ class BackgroundMonitoringService {
             encryption: encryption,
             signalStrength: network.signalLevel,
           );
-          
+
           dangerousNetworks.add(dangerous);
-          
+
           final networkKey = '${network.ssid}_${network.bssid}';
           if (!_warnedNetworks.contains(networkKey)) {
             print('🔍 Dangerous network nearby: ${network.ssid} ($encryption)');
@@ -653,24 +679,29 @@ class BackgroundMonitoringService {
           }
         }
       }
-      
+
       _currentDangerousNetworks.clear();
       _currentDangerousNetworks.addAll(dangerousNetworks);
-      
-      print('✅ Scan complete: ${dangerousNetworks.length} dangerous, $newDangerousCount new');
-      
+
+      print(
+        '✅ Scan complete: ${dangerousNetworks.length} dangerous, $newDangerousCount new',
+      );
+
       // ✅ NEW: Send startup notification if this is the first scan and dangerous networks found
       if (newDangerousCount > 0 && dangerousNetworks.isNotEmpty) {
         await _sendStartupDangerousNetworksNotification(dangerousNetworks);
       }
-      
     } catch (e) {
       print('❌ Scan error: $e');
+    } finally {
+      _scanInProgress = false;
     }
   }
 
   /// ✅ NEW: Send notification on app startup about dangerous networks nearby
-  Future<void> _sendStartupDangerousNetworksNotification(List<DangerousNetwork> networks) async {
+  Future<void> _sendStartupDangerousNetworksNotification(
+    List<DangerousNetwork> networks,
+  ) async {
     final prefs = await PreferencesService.getInstance();
     if (!prefs.notificationsEnabled) {
       print('⚠️ Notifications disabled in settings');
@@ -684,10 +715,11 @@ class BackgroundMonitoringService {
 
     final networkList = networks.take(3).map((n) => n.ssid).join(', ');
     final title = '🚨 Dangerous WiFi Networks Detected!';
-    final body = networks.length == 1 
-      ? 'Found 1 unsafe network: $networkList\n\n⚠️ Avoid connecting without VPN'
-      : 'Found ${networks.length} unsafe networks: $networkList\n\n⚠️ Avoid connecting without VPN';
-  
+    final body =
+        networks.length == 1
+            ? 'Found 1 unsafe network: $networkList\n\n⚠️ Avoid connecting without VPN'
+            : 'Found ${networks.length} unsafe networks: $networkList\n\n⚠️ Avoid connecting without VPN';
+
     final androidDetails = AndroidNotificationDetails(
       'startup_warnings',
       'WiFi Safety Alerts',
@@ -708,7 +740,7 @@ class BackgroundMonitoringService {
         summaryText: '⚠️ Nearby dangerous networks',
       ),
     );
-    
+
     await _notifications.show(
       9999,
       title,
@@ -716,9 +748,11 @@ class BackgroundMonitoringService {
       NotificationDetails(android: androidDetails),
       payload: 'startup_dangerous_networks',
     );
-    
+
     _warnedNetworks.add('_startup_notified');
-    print('🚨 Startup dangerous networks notification sent (Found ${networks.length} networks)');
+    print(
+      '🚨 Startup dangerous networks notification sent (Found ${networks.length} networks)',
+    );
   }
 
   String _getEncryptionType(String capabilities) {
@@ -817,7 +851,7 @@ class DangerousNetwork {
   final String bssid;
   final String encryption;
   final int signalStrength;
-  
+
   DangerousNetwork({
     required this.ssid,
     required this.bssid,
