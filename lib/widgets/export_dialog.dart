@@ -201,7 +201,7 @@ class ExportDialog extends StatelessWidget {
         );
 
         if (share == true) {
-          await exportService.shareFile(file, subject: 'WiFense Security Report');
+          await exportService.shareFile(file, subject: 'WifiShield Security Report');
         }
       } else {
         throw Exception('Failed to generate PDF');
@@ -270,7 +270,7 @@ class ExportDialog extends StatelessWidget {
         );
 
         if (share == true) {
-          await exportService.shareFile(file, subject: 'WiFense Scan History');
+          await exportService.shareFile(file, subject: 'WifiShield Scan History');
         }
       }
     } catch (e) {
@@ -337,7 +337,7 @@ class ExportDialog extends StatelessWidget {
         );
 
         if (share == true) {
-          await exportService.shareFile(file, subject: 'WiFense Device List');
+          await exportService.shareFile(file, subject: 'WifiShield Device List');
         }
       }
     } catch (e) {

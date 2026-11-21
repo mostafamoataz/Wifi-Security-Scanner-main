@@ -1,6 +1,6 @@
 {
-    "name": "android_wifi_scanner",
-    "short_name": "android_wifi_scanner",
+    "name": "WifiShield",
+    "short_name": "WifiShield",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

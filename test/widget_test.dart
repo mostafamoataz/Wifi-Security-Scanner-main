@@ -8,8 +8,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:wifense/main.dart';
-import 'package:wifense/theme/theme_manager.dart';
+import 'package:wifishield/main.dart';
+import 'package:wifishield/theme/theme_manager.dart';
 
 void main() {
   testWidgets('App launches successfully', (WidgetTester tester) async {

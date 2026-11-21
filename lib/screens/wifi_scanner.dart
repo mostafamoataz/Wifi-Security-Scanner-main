@@ -617,7 +617,7 @@ class _WifiScannerScreenState extends State<WifiScannerScreen> {
         context: context,
         builder: (context) => AlertDialog(
           title: Text("Permission Required"),
-          content: Text("WiFi scanning requires location permission. Please grant location access in Settings > Apps > WiFense > Permissions."),
+          content: Text("WiFi scanning requires location permission. Please grant location access in Settings > Apps > WifiShield > Permissions."),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),

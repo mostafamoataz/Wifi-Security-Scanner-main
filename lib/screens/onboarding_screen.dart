@@ -14,7 +14,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   final List<OnboardingPage> _pages = [
     OnboardingPage(
-      title: 'Welcome to WiFense',
+      title: 'Welcome to WifiShield',
       description: 'Your personal WiFi security guardian. Protect yourself from network threats on public WiFi networks.',
       icon: Icons.security,
       color: Colors.blue,
@@ -22,7 +22,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ),
     OnboardingPage(
       title: 'Real-Time Threat Detection',
-      description: 'WiFense monitors your network in real-time for MITM attacks, ARP spoofing, DNS hijacking, and SSL stripping attempts.',
+      description: 'WifiShield monitors your network in real-time for MITM attacks, ARP spoofing, DNS hijacking, and SSL stripping attempts.',
       icon: Icons.radar,
       color: Colors.red,
       image: 'assets/onboarding_detection.png',
@@ -50,7 +50,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ),
     OnboardingPage(
       title: 'Permissions Required',
-      description: 'WiFense needs Location and Notification permissions to scan WiFi networks and alert you of threats.',
+      description: 'WifiShield needs Location and Notification permissions to scan WiFi networks and alert you of threats.',
       icon: Icons.perm_device_information,
       color: Colors.teal,
       image: 'assets/onboarding_permissions.png',
