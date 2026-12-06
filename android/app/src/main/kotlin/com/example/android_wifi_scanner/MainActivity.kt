@@ -125,7 +125,18 @@ class MainActivity : FlutterActivity() {
                     wifiScanReceiverRegistered = false
                 }
             }
-            val results = wifiManager.scanResults
+            if (intent?.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false) != true) {
+                pendingResult?.error("SCAN_NOT_UPDATED", "Wi-Fi scan did not return fresh results", null)
+                pendingResult = null
+                return
+            }
+            val results = try {
+                wifiManager.scanResults
+            } catch (e: SecurityException) {
+                pendingResult?.error("PERMISSION_DENIED", "Wi-Fi scan permission unavailable", null)
+                pendingResult = null
+                return
+            }
             val networkList = results.mapNotNull { scanResult ->
                 if (scanResult.SSID.isEmpty()) return@mapNotNull null
 
