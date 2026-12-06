@@ -249,7 +249,7 @@ class RealMitmDetectionService {
 
       // Parse response
       final bool mitmDetected = response['mitmDetected'] ?? false;
-      final bool detectionSucceeded = response['detectionSucceeded'] ?? true;
+      final bool detectionSucceeded = response['detectionSucceeded'] == true;
       final String detectionTypeStr = response['detectionType'] ?? 'none';
       final String reason = response['reason'] ?? 'Unknown';
       final int threatScore = response['threatScore'] ?? 0;
@@ -327,9 +327,11 @@ class RealMitmDetectionService {
       );
 
       _logger.i(
-        mitmDetected
-            ? "⚠️ MITM Detection: THREAT DETECTED (Score: $threatScore)"
-            : "✅ MITM Detection: Secure (Score: $threatScore)",
+        !detectionSucceeded
+            ? "MITM Detection: Incomplete scan"
+            : mitmDetected
+                ? "⚠️ MITM Detection: THREAT DETECTED (Score: $threatScore)"
+                : "MITM Detection: No threats detected (Score: $threatScore)",
       );
 
       // Cache result
@@ -656,7 +658,7 @@ class MitmDetectionResult {
       return "⚠️ Scan incomplete - the network could not be verified. Try again when connected. ";
     }
     if (!mitmDetected) {
-      return "✅ Network Secure - No threats detected (Score: $threatScore/100)";
+      return "✅ No threats detected by completed checks (Score: $threatScore/100)";
     }
 
     String severity =
