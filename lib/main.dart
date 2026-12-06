@@ -255,15 +255,15 @@ Future<void> main() async {
   print(
     "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
   );
-  print("âœ¨ WIFISHIELD COMPLETE 24/7 MONITORING ACTIVE");
+  print("WifiShield initialization finished; monitoring status depends on service initialization.");
   print(
     "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
   );
-  print("   ðŸ“¡ Background Monitoring: RUNNING (2min)");
-  print("   ðŸ›¡ï¸ MITM Detection: RUNNING (30s)");
-  print("   ðŸŽ¯ Evil Twin Detection: RUNNING (15s)");
-  print("   ðŸ”’ Encryption Monitor: RUNNING (15s)");
-  print("   ðŸ” VPN Monitor: RUNNING (15s)");
+
+
+
+
+
   print("   âš¡ MODE: BALANCED (Optimal Speed)");
   print(
     "â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”",
@@ -288,21 +288,21 @@ Future<void> _initializeNotifications() async {
     initSettings,
     onDidReceiveNotificationResponse: (NotificationResponse response) async {
       print('ðŸ”” Notification tapped!'); // DEBUG
-      print('ðŸ”” Payload: ${response.payload}'); // DEBUG
+
       print('ðŸ”” Action ID: ${response.actionId}'); // DEBUG
-      print('ðŸ”” Input: ${response.input}'); // DEBUG
+
 
       final payload = response.payload;
 
       if (payload != null) {
-        print('ðŸ”” Processing payload: $payload'); // DEBUG
+
 
         if (payload.startsWith('evil_twin:')) {
           print('ðŸš¨ Evil Twin notification detected!'); // DEBUG
 
           // Parse payload: "evil_twin:TestNetwork:change1|||change2|||change3"
           final parts = payload.split(':');
-          print('ðŸ”” Parts: $parts'); // DEBUG
+
 
           if (parts.length >= 3) {
             final ssid = parts[1];
@@ -310,8 +310,8 @@ Future<void> _initializeNotifications() async {
                 parts.length > 3 ? parts.sublist(2).join(':') : parts[2];
             final changes = changesStr.split('|||');
 
-            print('ðŸ”” SSID: $ssid'); // DEBUG
-            print('ðŸ”” Changes: $changes'); // DEBUG
+
+
 
             // Small delay to ensure app is ready
             await Future.delayed(Duration(milliseconds: 500));
@@ -319,10 +319,10 @@ Future<void> _initializeNotifications() async {
             // Show dialog
             _showEvilTwinDialog(ssid, changes);
           } else {
-            print('âš ï¸ Invalid payload format: $payload'); // DEBUG
+
           }
         } else {
-          print('âš ï¸ Not an Evil Twin notification: $payload'); // DEBUG
+
         }
       } else {
         print('âš ï¸ Payload is null'); // DEBUG
@@ -336,8 +336,8 @@ Future<void> _initializeNotifications() async {
 // âœ… NEW: Method to show Evil Twin dialog
 void _showEvilTwinDialog(String ssid, List<String> changes) {
   print('ðŸ”” _showEvilTwinDialog called'); // DEBUG
-  print('ðŸ”” SSID: $ssid'); // DEBUG
-  print('ðŸ”” Changes: $changes'); // DEBUG
+
+
 
   // Get the current context
   final context = navigatorKey.currentContext;
@@ -629,12 +629,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: SingleChildScrollView(
             child: Column(
               children: [
-                // âœ… SMART BANNER LOGIC:
-                // - If VPN is ON â†’ Show blue VPN banner (user is protected)
-                // - If VPN is OFF + Dangerous Network â†’ Show red warning banner
-                // - Never show both at the same time
+
+
+
+
                 if (_isVpnActive)
-                  // VPN Active Banner (Blue) - User is protected
+
                   Container(
                     margin: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -695,7 +695,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ],
                     ),
                   )
-                // Dangerous Network Banner (Red) - Only show if VPN is OFF
+
                 if (_dangerousNetworkSsid != null &&
                     _dangerousNetworkEncryption != null)
                   Dismissible(
