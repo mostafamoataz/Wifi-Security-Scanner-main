@@ -1,0 +1,4 @@
+# WifiShield Android QA
+Use only staging Firebase accounts and isolated authorized networks. Never enter real credentials or personal data. Screenshot after every action and write findings.json using the upstream runner schema. Record device, locale, app version, reproduction steps, expected and actual behavior, severity and evidence. Do not expose secrets in screenshots or logs.
+
+Goals: onboarding, login with disposable test accounts, permission denial and revocation, normal scan, Wi-Fi disconnect and reconnect, trusted networks, history, PDF/CSV export, dark mode, large text and RTL. Check whether unavailable Wi-Fi data is reported as unknown rather than safe. Check interruption and background behavior. Do not perform attacks on shared networks. ARP/DNS/SSL/Evil Twin accuracy requires a separate isolated physical-device lab; mark unverified cases blocked. Never infer detection accuracy from UI alone.
