@@ -67,7 +67,7 @@ Future<void> main() async {
   print(
     "â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•",
   );
-  print("ðŸ” DEBUG: Firebase User = ${authService.currentUser}");
+  
   print("ðŸ” DEBUG: isLoggedIn = $isLoggedIn");
   print("ðŸ” DEBUG: showOnboarding = $showOnboarding");
   print(
@@ -171,8 +171,10 @@ Future<void> main() async {
   var locationStatus = await Permission.location.request();
   if (!locationStatus.isGranted) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = navigatorKey.currentContext;
+      if (context == null) return;
       showDialog(
-        context: navigatorKey.currentContext!,
+        context: context,
         builder:
             (_) => AlertDialog(
               title: const Text("Permission Required"),
@@ -182,7 +184,7 @@ Future<void> main() async {
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(navigatorKey.currentContext!),
+                  onPressed: () => Navigator.pop(context),
                   child: const Text("OK"),
                 ),
               ],
@@ -667,7 +669,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Text(
-                                'VPN Active - Protected',
+                                'VPN Active',
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 14,
@@ -694,7 +696,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                   )
                 // Dangerous Network Banner (Red) - Only show if VPN is OFF
-                else if (_dangerousNetworkSsid != null &&
+                if (_dangerousNetworkSsid != null &&
                     _dangerousNetworkEncryption != null)
                   Dismissible(
                     key: ValueKey('danger_banner'),
@@ -756,7 +758,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                     ),
                                     SizedBox(height: 2),
                                     Text(
-                                      "Connected to $_dangerousNetworkSsid without VPN",
+                                      "Connected to $_dangerousNetworkSsid ",
                                       style: TextStyle(
                                         color: Colors.white.withOpacity(0.9),
                                         fontSize: 12,
